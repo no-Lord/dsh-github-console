@@ -52,6 +52,9 @@ window.__ModuleLoader__.load({
       '文件': 'Files',
       '提交': 'Commits',
       '加载目录…': 'Loading directory…',
+      '加载文件…': 'Loading file…',
+      '点击左侧文件查看内容': 'Select a file on the left to preview it',
+      '关闭预览': 'Close preview',
       '空目录': 'Empty directory',
       '目录': 'dir',
       '二进制文件，无法在面板里预览': 'Binary file — cannot preview here',
@@ -234,6 +237,8 @@ window.__ModuleLoader__.load({
 
     const ACTIONSBAR_CSS = "\n.ghc-actions-bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.14); background: linear-gradient(180deg, rgba(79,124,247,.08), transparent); }\n.ghc-actions-bar .ghc-btn { flex: none; }\n"
 
+    const SPLIT_CSS = "\n.ghc-split { display: flex; gap: 8px; align-items: flex-start; }\n.ghc-split-left { width: 200px; flex: none; max-height: 520px; overflow: auto; padding-right: 6px; border-right: 1px solid rgba(127,127,127,.16); }\n.ghc-split-right { flex: 1; min-width: 0; }\n.ghc-file.active { border-color: var(--ghc-blue); background: rgba(79,124,247,.16); }\n"
+
     const ensureStyles = () => {
       let style = document.getElementById('ghc-style')
       if (!style) {
@@ -241,7 +246,7 @@ window.__ModuleLoader__.load({
         style.id = 'ghc-style'
         document.head.appendChild(style)
       }
-      style.textContent = CSS + CAP_CSS + THEME_CSS + BUTTON_CSS + VIVID_CSS + HEAD_CSS + SEARCHBAR_CSS + FILE_CSS + ACTIONSBAR_CSS
+      style.textContent = CSS + CAP_CSS + THEME_CSS + BUTTON_CSS + VIVID_CSS + HEAD_CSS + SEARCHBAR_CSS + FILE_CSS + ACTIONSBAR_CSS + SPLIT_CSS
     }
 
     const fmtNum = (n) => (typeof n === 'number' ? (n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n)) : '—')
@@ -780,6 +785,10 @@ window.__ModuleLoader__.load({
       const [branches, setBranches] = useState([])
       const [branch, setBranch] = useState('')
       const [tree, setTree] = useState(null)
+      const [file, setFile] = useState(null)
+      const [selectedPath, setSelectedPath] = useState('')
+      const [fileLoading, setFileLoading] = useState(false)
+      const [fileError, setFileError] = useState('')
       const [treeLoading, setTreeLoading] = useState(false)
       const [treeError, setTreeError] = useState('')
       const repoName = data && data.repo ? data.repo.fullName : ''
@@ -831,11 +840,48 @@ window.__ModuleLoader__.load({
             '/tree?repo=' + encodeURIComponent(repoName) + '&ref=' + encodeURIComponent(useRef) + '&path=' + encodeURIComponent(targetPath || '') + (force ? '&force=1' : ''),
           )
           CLIENT_TREE_CACHE.set(key, { at: Date.now(), data: payload })
-          setTree(payload)
+          if (payload.type === 'file') {
+            setFile(payload)
+            setSelectedPath(payload.path)
+          } else {
+            setTree(payload)
+            setFile(null)
+            setSelectedPath('')
+          }
         } catch (error) {
           setTreeError(error.message)
         } finally {
           setTreeLoading(false)
+        }
+      }
+
+      const loadFile = async (targetPath, ref, force) => {
+        if (!repoName) return
+        const useRef = ref || branch
+        const key = repoName + '|' + useRef + '|' + (targetPath || '')
+        const immutable = /^[0-9a-f]{40}$/i.test(useRef)
+        setSelectedPath(targetPath)
+        if (!force) {
+          const cached = CLIENT_TREE_CACHE.get(key)
+          if (cached && cached.data && cached.data.type === 'file' && (immutable || Date.now() - cached.at < CLIENT_CACHE_TTL)) {
+            setFile(cached.data)
+            setFileError('')
+            return
+          }
+        }
+        setFileLoading(true)
+        setFileError('')
+        try {
+          const payload = await request(
+            '/tree?repo=' + encodeURIComponent(repoName) + '&ref=' + encodeURIComponent(useRef) + '&path=' + encodeURIComponent(targetPath || '') + (force ? '&force=1' : ''),
+          )
+          CLIENT_TREE_CACHE.set(key, { at: Date.now(), data: payload })
+          setFile(payload)
+        } catch (error) {
+          setFileError(error.message)
+          setFile(null)
+        } finally {
+          setFileLoading(false)
         }
       }
 
@@ -848,6 +894,7 @@ window.__ModuleLoader__.load({
           setBranches(list)
           const sha = (list.find((b) => b.name === branch) || {}).sha || branch
           await loadPath(tree && tree.path ? tree.path : '', sha, true)
+          if (selectedPath) await loadFile(selectedPath, sha, true)
         } catch (error) {
           setTreeError(error.message)
         }
@@ -908,7 +955,7 @@ window.__ModuleLoader__.load({
                 h('select', {
                   className: 'ghc-select',
                   value: branch,
-                  onChange: (e) => { setTree(null); setBranch(e.target.value) },
+                  onChange: (e) => { setTree(null); setFile(null); setSelectedPath(''); setBranch(e.target.value) },
                 },
                   branches.length
                     ? branches.map((b) => h('option', { key: b.name, value: b.name }, b.name))
@@ -922,45 +969,60 @@ window.__ModuleLoader__.load({
                   onClick: refreshTree,
                 }, h(Icon, { name: 'refresh' })),
               ),
-              h('div', { className: 'ghc-crumbs' },
-                h('button', { className: 'ghc-link', onClick: () => loadPath('', branch) }, repo.name),
-                (tree && tree.path ? tree.path.split('/') : []).map((part, index, all) =>
-                  h('span', { key: part + index },
-                    span({ className: 'ghc-muted' }, ' / '),
-                    h('button', { className: 'ghc-link', onClick: () => loadPath(all.slice(0, index + 1).join('/'), branch) }, part),
+              h('div', { className: 'ghc-split' },
+                h('div', { className: 'ghc-split-left' },
+                  h('div', { className: 'ghc-crumbs' },
+                    h('button', { className: 'ghc-link', onClick: () => loadPath('', branchSha || branch) }, repo.name),
+                    (tree && tree.path ? tree.path.split('/') : []).map((part, index, all) =>
+                      h('span', { key: part + index },
+                        span({ className: 'ghc-muted' }, ' / '),
+                        h('button', { className: 'ghc-link', onClick: () => loadPath(all.slice(0, index + 1).join('/'), branchSha || branch) }, part),
+                      ),
+                    ),
                   ),
+                  treeError ? div({ className: 'ghc-error' }, treeError) : null,
+                  treeLoading && !tree ? h('div', { className: 'ghc-loading' }, '加载目录…') : null,
+                  tree && tree.type === 'dir'
+                    ? (tree.entries.length
+                        ? tree.entries.map((entry) =>
+                            h('button', {
+                              key: entry.path,
+                              className: 'ghc-file' + (selectedPath === entry.path ? ' active' : ''),
+                              onClick: () => entry.type === 'dir'
+                                ? loadPath(entry.path, branchSha || branch)
+                                : loadFile(entry.path, branchSha || branch),
+                            },
+                              h(Icon, { name: entry.type === 'dir' ? 'folder' : 'file' }),
+                              span({ className: 'ghc-file-name' }, entry.name),
+                            ),
+                          )
+                        : h('div', { className: 'ghc-empty' }, '空目录'))
+                    : null,
+                ),
+                h('div', { className: 'ghc-split-right' },
+                  fileLoading ? h('div', { className: 'ghc-loading' }, '加载文件…') : null,
+                  !fileLoading && fileError ? div({ className: 'ghc-error' }, fileError) : null,
+                  !fileLoading && !fileError && file
+                    ? div(null,
+                        h('div', { className: 'ghc-file-head' },
+                          h(Icon, { name: 'file' }),
+                          span({ className: 'ghc-file-name', style: { fontWeight: 600 } }, file.name),
+                          span({ className: 'ghc-muted', style: { fontSize: 10.5 } }, fmtSize(file.size)),
+                          h('button', { className: 'ghc-btn blue small', onClick: () => openExternal(file.htmlUrl) }, '打开网页'),
+                          h('button', { className: 'ghc-iconbtn', title: '关闭预览', onClick: () => { setFile(null); setSelectedPath('') } }, h(Icon, { name: 'minus', size: 13 })),
+                        ),
+                        file.binary
+                          ? h('div', { className: 'ghc-empty' }, '二进制文件，无法在面板里预览')
+                          : file.tooLarge
+                            ? h('div', { className: 'ghc-empty' }, '文件较大（超过 1MB），请在浏览器中查看')
+                            : h('pre', { className: 'ghc-code' }, file.truncated ? file.content + '\n\n…（已截断，完整内容请打开网页）' : file.content),
+                      )
+                    : null,
+                  !fileLoading && !fileError && !file
+                    ? h('div', { className: 'ghc-empty' }, '点击左侧文件查看内容')
+                    : null,
                 ),
               ),
-              treeError ? div({ className: 'ghc-error' }, treeError) : null,
-              treeLoading && !tree ? h('div', { className: 'ghc-loading' }, '加载目录…') : null,
-              tree && tree.type === 'dir'
-                ? (tree.entries.length
-                    ? tree.entries.map((entry) =>
-                        h('button', { key: entry.path, className: 'ghc-file', onClick: () => loadPath(entry.path, branch) },
-                          h(Icon, { name: entry.type === 'dir' ? 'folder' : 'file' }),
-                          span({ className: 'ghc-file-name' }, entry.name),
-                          entry.type === 'dir'
-                            ? span({ className: 'ghc-muted', style: { fontSize: 10.5 } }, '目录')
-                            : span({ className: 'ghc-file-size' }, fmtSize(entry.size)),
-                        ),
-                      )
-                    : h('div', { className: 'ghc-empty' }, '空目录'))
-                : null,
-              tree && tree.type === 'file'
-                ? div(null,
-                    h('div', { className: 'ghc-file-head' },
-                      h(Icon, { name: 'file' }),
-                      span({ className: 'ghc-file-name', style: { fontWeight: 600 } }, tree.name),
-                      span({ className: 'ghc-muted', style: { fontSize: 10.5 } }, fmtSize(tree.size)),
-                      h('button', { className: 'ghc-btn blue small', onClick: () => openExternal(tree.htmlUrl) }, '打开网页'),
-                    ),
-                    tree.binary
-                      ? h('div', { className: 'ghc-empty' }, '二进制文件，无法在面板里预览')
-                      : tree.tooLarge
-                        ? h('div', { className: 'ghc-empty' }, '文件较大（超过 1MB），请在浏览器中查看')
-                        : h('pre', { className: 'ghc-code' }, tree.truncated ? tree.content + '\n\n…（已截断，完整内容请打开网页）' : tree.content),
-                  )
-                : null,
             )
           : null,
         tab === 'issues'

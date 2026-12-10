@@ -35,7 +35,7 @@ Suggested permissions: classic token with repo + workflow; fine-grained with Con
 - Org page: click an org name to see its profile and repositories
 - Global search: a persistent search bar with repositories / issues / users / code, star-sorted, GitHub query syntax such as language:/stars:
 - Repository list: local filter, sort by recent push / stars / issues / name, public/private filter, explicit Public/Private badges
-- Repository detail: stats; Files tab with branch switcher, directory tree and text preview; Issues; PRs; Actions (re-run); commits
+- Repository detail: stats; Files tab with a split view (file/directory list on the left, code preview on the right, click to switch instantly) and branch switcher; Issues; PRs; Actions (re-run); commits
 - Actions: create repository (personal or org, private/public), create/close issues, merge PRs, re-run CI, star, open on GitHub
 - Floating capsule (optional): a draggable pill showing repo/star/issue counts; expandable card with recent repos, minimize, hide
 - File cache: content-addressed by commit SHA, stored on disk, with a size limit and automatic eviction; configurable in settings
