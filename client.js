@@ -11,7 +11,196 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const { useCallback, useEffect, useMemo, useRef, useState } = React
-    const h = React.createElement
+    const LANG = (() => {
+      try {
+        const saved = localStorage.getItem('ghc.lang')
+        if (saved === 'zh' || saved === 'en') return saved
+      } catch (error) {}
+      return String(navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en'
+    })()
+
+    const EN = {
+      'GitHub 控制台': 'GitHub Console',
+      'GitHub 控制台（可拖动）': 'GitHub Console (draggable)',
+      '账号 / 组织 / 仓库状态': 'Account / orgs / repos',
+      '组织': 'Orgs',
+      '个': '',
+      '无': 'none',
+      '还没有加入组织': 'Not in any organization yet',
+      '仓库': 'Repositories',
+      '公开': 'Public',
+      '私有': 'Private',
+      '全部': 'All',
+      '最近推送': 'Recently pushed',
+      '按 star': 'By stars',
+      '按 issue 数': 'By issues',
+      '按名称': 'By name',
+      '搜索仓库名 / 描述': 'Filter your repos by name / description',
+      '没有匹配的仓库': 'No matching repositories',
+      '刷新数据': 'Refresh',
+      '刷新中…': 'Refreshing…',
+      '＋ 新建仓库': '+ New repo',
+      '◉ 悬浮窗已显示': '● Capsule shown',
+      '◌ 显示悬浮窗': '○ Show capsule',
+      '★ 合计 ': 'Stars ',
+      '未关 issue ': 'Open issues ',
+      'API 剩余 ': 'API ',
+      '打开网页': 'Open on GitHub',
+      '新建 Issue': 'New issue',
+      '刷新': 'Refresh',
+      '返回仓库列表': 'Back to repos',
+      '文件': 'Files',
+      '提交': 'Commits',
+      '加载目录…': 'Loading directory…',
+      '空目录': 'Empty directory',
+      '目录': 'dir',
+      '二进制文件，无法在面板里预览': 'Binary file — cannot preview here',
+      '文件较大（超过 1MB），请在浏览器中查看': 'File is larger than 1MB — open it in the browser',
+      '…（已截断，完整内容请打开网页）': '… (truncated, open on GitHub for the full file)',
+      '刷新分支并重新拉取当前目录（Git 节点变了才会重新下载）': 'Refresh branches and reload this directory (re-download only when the commit changes)',
+      '没有打开的 Issue': 'No open issues',
+      '关闭': 'Close',
+      '没有打开的 PR': 'No open pull requests',
+      '合并': 'Merge',
+      '没有 Actions 运行记录': 'No workflow runs',
+      '重跑': 'Re-run',
+      '没有提交记录': 'No commits',
+      '搜索 GitHub 仓库': 'Search GitHub',
+      '搜索 GitHub：仓库 / Issue / 用户 / 代码': 'Search GitHub: repos / issues / users / code',
+      '搜索': 'Search',
+      '搜索中': 'Searching',
+      '搜索中…': 'Searching…',
+      '结果': 'Results',
+      '加载更多': 'Load more',
+      '没有找到匹配结果，换个关键词或类型试试': 'No results — try another keyword or type',
+      '输入关键词后回车，或点右侧「搜索」': 'Type a keyword and press Enter, or click Search',
+      '用户': 'Users',
+      '代码': 'Code',
+      '连接设置': 'Connection',
+      '替换 token': 'Replace token',
+      '保存 token': 'Save token',
+      '保存': 'Save',
+      '保存中…': 'Saving…',
+      '已保存': 'Saved',
+      '已保存，并验证通过': 'Saved and verified',
+      '在哪里获取 token': 'Where to get a token',
+      '打开 GitHub 令牌设置页': 'Open GitHub token settings',
+      '说明': 'Notes',
+      '文件缓存': 'File cache',
+      '磁盘缓存已启用': 'Disk cache enabled',
+      '磁盘缓存已关闭': 'Disk cache disabled',
+      '读取中…': 'Loading…',
+      '启用磁盘缓存（按 commit SHA 存，重启后仍命中）': 'Enable disk cache (stored by commit SHA, survives restarts)',
+      '上限': 'Limit',
+      '清理缓存': 'Clear cache',
+      '缓存服务需要重启一次 DSH 后生效': 'Cache service needs one DSH restart to activate',
+      '找不到组织信息，刷新试试': 'Org info not found — try refreshing',
+      '打开组织主页': 'Open org page',
+      '新建仓库': 'New repository',
+      '归属': 'Owner',
+      '我的账号': 'My account',
+      '（组织）': ' (org)',
+      '仓库名': 'Repository name',
+      '简介（可选）': 'Description (optional)',
+      '私有仓库': 'Private repository',
+      '初始化 README（推送已有项目时建议取消）': 'Initialize with README (uncheck when pushing an existing project)',
+      '取消': 'Cancel',
+      '确定': 'OK',
+      '创建': 'Create',
+      '标题': 'Title',
+      '正文（可选）': 'Body (optional)',
+      '标题不能为空': 'Title is required',
+      '仓库名不能为空': 'Repository name is required',
+      'Issue 已创建': 'Issue created',
+      '仓库已创建': 'Repository created',
+      '完成': 'Done',
+      '处理中…': 'Working…',
+      '最小化': 'Minimize',
+      '隐藏': 'Hide',
+      '打开控制台': 'Open console',
+      '没有仓库': 'No repositories',
+      '加载中…': 'Loading…',
+      '已连接 ': 'Connected ',
+      ' 返回仓库列表': ' Back to repos',
+      'ghp_… 或 github_pat_…': 'ghp_… or github_pat_…',
+      '未连接': 'Not connected',
+      '来源：': 'Source: ',
+      '已用 ': 'Used ',
+      '个分支': 'branches',
+      '个文件': 'files',
+      '1. 打开 GitHub 的 ': '1. Open GitHub ',
+      '（推荐）或 ': ' (recommended) or ',
+      '2. 点 Generate new token，Name 随便填（如 dsh-github），Expiration 选 90 天': '2. Click Generate new token, any name (e.g. dsh-github), expiration 90 days',
+      '3. 细粒度：Repository access 选 All repositories（或只选要管的仓库）': '3. Fine-grained: Repository access → All repositories (or only the ones you manage)',
+      '4. 权限勾选：Contents RW、Issues RW、Pull requests RW、Actions RW、Metadata R': '4. Permissions: Contents RW, Issues RW, Pull requests RW, Actions RW, Metadata R',
+      '5. 经典 token：勾选 repo + workflow 两个 scope': '5. Classic token: check repo + workflow scopes',
+      '6. 点 Generate，复制 github_pat_ / ghp_ 开头的字符串，粘贴到上面的输入框': '6. Click Generate, copy the github_pat_ / ghp_ string and paste it above',
+      '注意：token 只显示一次，关掉页面就看不到了；组织仓库需要组织管理员批准这个 token；没权限时 GitHub 会在操作时报 403。': 'Note: the token is shown only once; org repos may need admin approval; GitHub returns 403 when permissions are missing.',
+      'token 存在 DSH 的 credential store（记录 dsh-github/token），不会交给浏览器。': 'The token is stored in the DSH credential store (record dsh-github/token) and never sent to the browser.',
+      '权限建议：repo + workflow；要读组织仓库再加 read:org。': 'Suggested scopes: repo + workflow; add read:org to read org repos.',
+      '同一个 token 与对话里的 github_* 工具共用。': 'The same token is shared with the github_* tools in chat.',
+      '超过上限时自动删除最久未访问的缓存文件；关闭磁盘缓存时会自动清理已有缓存；只缓存你浏览过的目录和文件，不会下载整个仓库。': 'Evicts least-recently-used files when over the limit; clearing the disk cache happens automatically when disabled; only directories/files you browsed are cached — never the whole repo.',
+      '搜索服务还没生效：这里新增了 host 路由，需要完全退出并重开一次 DSH 后可用（重启后本会话还在）。': 'Search is not active yet — fully quit and reopen DSH once (a new host route was added; this session survives).',
+      '还没有加入组织': 'Not in any organization yet',
+    }
+
+    const EN_RULES = [
+      [/^API 剩余 /, 'API '],
+      [/^★ 合计 /, 'Stars '],
+      [/^未关 issue /, 'Open issues '],
+      [/^已连接 /, 'Connected '],
+      [/^来源：/, 'Source: '],
+      [/^已用 /, 'Used '],
+      [/^共 (.+) 个 · 第 (.+) 页$/, '$1 results · page $2'],
+      [/^在 (.+) 新建 Issue$/, 'New issue in $1'],
+      [/^请求失败（HTTP (.+)）$/, 'Request failed (HTTP $1)'],
+      [/^未连接 GitHub：/, 'Not connected to GitHub: '],
+      [/ 个分支$/, ' branches'],
+      [/ 个文件$/, ' files'],
+      [/ 分钟前$/, ' min ago'],
+      [/ 小时前$/, ' hr ago'],
+      [/ 天前$/, ' days ago'],
+      [/ 个月前$/, ' mo ago'],
+      [/ 年前$/, ' yr ago'],
+      [/^刚刚$/, 'just now'],
+      [/ 个$/, ''],
+      [/ 公开/, ' public'],
+      [/ 私有/, ' private'],
+      [/ 组织/, ' orgs'],
+      [/ 仓$/, ' repos'],
+      [/ 仓 /, ' repos '],
+    ]
+
+    const tr = (value) => {
+      if (LANG !== 'en' || typeof value !== 'string' || !value) return value
+      if (Object.prototype.hasOwnProperty.call(EN, value)) return EN[value]
+      let out = value
+      for (const [pattern, replacement] of EN_RULES) {
+        if (pattern.test(out)) out = out.replace(pattern, replacement)
+      }
+      return out
+    }
+
+    const localizeProps = (props) => {
+      let next = null
+      for (const key of ['placeholder', 'title', 'aria-label', 'alt']) {
+        if (typeof props[key] === 'string') {
+          const translated = tr(props[key])
+          if (translated !== props[key]) {
+            next = next || { ...props }
+            next[key] = translated
+          }
+        }
+      }
+      return next || props
+    }
+
+    const h = (type, props, ...children) =>
+      React.createElement(
+        type,
+        props ? localizeProps(props) : props,
+        ...children.map((child) => (typeof child === 'string' ? tr(child) : child)),
+      )
     const tag = (name) => (props, ...kids) => h(name, props, ...kids)
     const div = tag('div')
     const span = tag('span')
@@ -57,6 +246,7 @@ window.__ModuleLoader__.load({
 
     const fmtNum = (n) => (typeof n === 'number' ? (n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n)) : '—')
     const fmtSize = (n) => {
+      if (n === 0) return '0 B'
       if (!n) return ''
       if (n < 1024) return n + ' B'
       if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB'
@@ -809,7 +999,7 @@ window.__ModuleLoader__.load({
                       h('button', {
                         className: 'ghc-btn purple small', style: { marginLeft: 'auto' },
                         onClick: () => {
-                          if (window.confirm('合并 #' + pr.number + '？')) onAct('merge-pr', { number: pr.number, method: 'squash' })
+                          if (window.confirm(LANG === 'en' ? 'Merge #' + pr.number + '?' : '合并 #' + pr.number + '？')) onAct('merge-pr', { number: pr.number, method: 'squash' })
                         },
                       }, '合并'),
                     ),
@@ -910,6 +1100,22 @@ window.__ModuleLoader__.load({
             h('span', { className: 'ghc-dot' + (status && status.connected ? '' : ' off') }),
             span(null, status && status.connected ? '已连接 ' + (status.account ? '@' + status.account.login : '') : '未连接'),
             span(null, status && status.source ? '来源：' + status.source : ''),
+          ),
+        ),
+        h('div', { className: 'ghc-sec' },
+          h('div', { className: 'ghc-sec-title' }, LANG === 'en' ? 'Language' : '语言 / Language'),
+          h('div', { className: 'ghc-row' },
+            h('select', {
+              className: 'ghc-select',
+              value: LANG,
+              onChange: (e) => {
+                try { localStorage.setItem('ghc.lang', e.target.value) } catch (error) {}
+                window.location.reload()
+              },
+            },
+              h('option', { value: 'zh' }, '中文'),
+              h('option', { value: 'en' }, 'English'),
+            ),
           ),
         ),
         h('div', { className: 'ghc-sec' },

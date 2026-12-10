@@ -1,5 +1,7 @@
 # dsh-github-console
 
+[English](README.en.md) | 简体中文
+
 DSH 右侧栏的 GitHub 控制台：账号 / 组织 / 仓库状态看板 + 常用操作，不用打开浏览器。
 
 ![GitHub 控制台概览](docs/overview.png)
