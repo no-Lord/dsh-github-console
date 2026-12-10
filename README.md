@@ -6,6 +6,8 @@ DSH 右侧栏的 GitHub 控制台：账号 / 组织 / 仓库状态看板 + 常�
 
 ![仓库文件浏览](docs/files.png)
 
+![README 预览](docs/readme.png)
+
 ## 安装
 
 前置：DSH 0.2.x（在 0.2.2-rc.5 上验证）、Node >= 22。
