@@ -1,0 +1,5 @@
+# GitHub 控制台：host 半（webServer 路由 + 读 DSH 凭据库里的 github token），客户端半在 client.js。
+- insert:
+    - id: github-console
+      name: "dsh-github-console"
+      config: {}

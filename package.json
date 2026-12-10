@@ -1,0 +1,33 @@
+{
+  "name": "dsh-github-console",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "GitHub 控制台：账号/组织/仓库状态看板 + 常用操作（右侧栏页签）",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "slots"
+      ]
+    }
+  }
+}
