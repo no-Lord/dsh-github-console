@@ -2,6 +2,10 @@
 
 DSH 右侧栏的 GitHub 控制台：账号 / 组织 / 仓库状态看板 + 常用操作，不用打开浏览器。
 
+![GitHub 控制台概览](docs/overview.png)
+
+![仓库文件浏览](docs/files.png)
+
 ## 安装
 
 前置：DSH 0.2.x（在 0.2.2-rc.5 上验证）、Node >= 22。
