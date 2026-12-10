@@ -2,6 +2,27 @@
 
 DSH 右侧栏的 GitHub 控制台：账号 / 组织 / 仓库状态看板 + 常用操作，不用打开浏览器。
 
+## 安装
+
+前置：DSH 0.2.x（在 0.2.2-rc.5 上验证）、Node >= 22。
+
+    dsh plugin --profile desktop add github:no-Lord/dsh-github-console
+
+把 desktop 换成你实际使用的 profile 名（web / headless 等）。装完完全退出并重开 DSH，右侧栏「开始」里会出现「GitHub 控制台」。
+
+### 配置 token
+
+插件不写死 token：host 从 DSH 的 credential store 读取（记录 dsh-github/token），不会交给浏览器。两种配法：
+
+- 面板右上角「设置」→ 粘贴 token → 保存；
+- 在对话里执行 github_auth login。
+
+权限建议：经典 token 勾 repo + workflow；细粒度 token 勾 Contents RW、Issues RW、Pull requests RW、Actions RW、Metadata R。
+
+### 卸载
+
+    dsh plugin --profile desktop remove dsh-github-console
+
 ## 功能
 
 - 概览：当前账号、公开/私有仓库数、组织、API 配额、star 合计、未关 issue 合计
@@ -48,3 +69,6 @@ DSH 右侧栏的 GitHub 控制台：账号 / 组织 / 仓库状态看板 + 常�
 - 列表只取前 100 个仓库；issue/PR 只取前 30 条
 - 合并 PR 固定 squash
 - 需要 DSH 0.2.x 的 sidebarRightTabs 服务（0.2.2-rc.5 已验证）
+## 许可证
+
+MIT，见 [LICENSE](LICENSE)。
