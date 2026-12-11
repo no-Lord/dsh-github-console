@@ -55,6 +55,9 @@ window.__ModuleLoader__.load({
       '加载文件…': 'Loading file…',
       '点击左侧文件查看内容': 'Select a file on the left to preview it',
       '关闭预览': 'Close preview',
+      '显示': 'Display',
+      '在文件页显示代码预览': 'Show code preview in the Files tab',
+      '关闭后文件页只显示文件列表，点文件直接在浏览器打开；缓存与分支浏览不受影响。': 'When off, the Files tab only lists files and opens them on GitHub; caching and branches still work.',
       '空目录': 'Empty directory',
       '目录': 'dir',
       '二进制文件，无法在面板里预览': 'Binary file — cannot preview here',
@@ -237,7 +240,7 @@ window.__ModuleLoader__.load({
 
     const ACTIONSBAR_CSS = "\n.ghc-actions-bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-bottom: 1px solid rgba(127,127,127,.14); background: linear-gradient(180deg, rgba(79,124,247,.08), transparent); }\n.ghc-actions-bar .ghc-btn { flex: none; }\n"
 
-    const SPLIT_CSS = "\n.ghc-split { display: flex; gap: 8px; align-items: flex-start; }\n.ghc-split-left { width: 200px; flex: none; max-height: 520px; overflow: auto; padding-right: 6px; border-right: 1px solid rgba(127,127,127,.16); }\n.ghc-split-right { flex: 1; min-width: 0; }\n.ghc-file.active { border-color: var(--ghc-blue); background: rgba(79,124,247,.16); }\n"
+    const SPLIT_CSS = "\n.ghc-split { display: flex; gap: 8px; align-items: flex-start; }\n.ghc-split-left { width: 200px; flex: none; max-height: 520px; overflow: auto; padding-right: 6px; border-right: 1px solid rgba(127,127,127,.16); }\n.ghc-split-right { flex: 1; min-width: 0; } .ghc-split.single .ghc-split-right { display: none; } .ghc-split.single .ghc-split-left { width: 100%; border-right: 0; max-height: none; }\n.ghc-file.active { border-color: var(--ghc-blue); background: rgba(79,124,247,.16); }\n"
 
     const ensureStyles = () => {
       let style = document.getElementById('ghc-style')
@@ -573,6 +576,21 @@ window.__ModuleLoader__.load({
         return false
       }
     }
+    const CODE_KEY = 'ghc.code.on'
+    const codeEnabled = () => {
+      try {
+        return localStorage.getItem(CODE_KEY) !== '0'
+      } catch (error) {
+        return true
+      }
+    }
+    const setCodeEnabled = (on) => {
+      try {
+        localStorage.setItem(CODE_KEY, on ? '1' : '0')
+      } catch (error) {}
+      window.dispatchEvent(new Event('ghc-code-change'))
+    }
+
     const setCapsuleEnabled = (on) => {
       try {
         localStorage.setItem(CAPSULE_KEY, on ? '1' : '0')
@@ -782,6 +800,17 @@ window.__ModuleLoader__.load({
     function RepoView({ data, loading, error, onBack, onRefresh, onAct, onNewIssue, onStar }) {
       const [tab, setTab] = useState('files')
       const [busy, setBusy] = useState('')
+      const [showCode, setShowCode] = useState(codeEnabled())
+
+      useEffect(() => {
+        const sync = () => setShowCode(codeEnabled())
+        window.addEventListener('ghc-code-change', sync)
+        window.addEventListener('storage', sync)
+        return () => {
+          window.removeEventListener('ghc-code-change', sync)
+          window.removeEventListener('storage', sync)
+        }
+      }, [])
       const [branches, setBranches] = useState([])
       const [branch, setBranch] = useState('')
       const [tree, setTree] = useState(null)
@@ -969,7 +998,7 @@ window.__ModuleLoader__.load({
                   onClick: refreshTree,
                 }, h(Icon, { name: 'refresh' })),
               ),
-              h('div', { className: 'ghc-split' },
+              h('div', { className: 'ghc-split' + (showCode ? '' : ' single') },
                 h('div', { className: 'ghc-split-left' },
                   h('div', { className: 'ghc-crumbs' },
                     h('button', { className: 'ghc-link', onClick: () => loadPath('', branchSha || branch) }, repo.name),
@@ -988,9 +1017,15 @@ window.__ModuleLoader__.load({
                             h('button', {
                               key: entry.path,
                               className: 'ghc-file' + (selectedPath === entry.path ? ' active' : ''),
-                              onClick: () => entry.type === 'dir'
-                                ? loadPath(entry.path, branchSha || branch)
-                                : loadFile(entry.path, branchSha || branch),
+                              onClick: () => {
+                                if (entry.type === 'dir') return loadPath(entry.path, branchSha || branch)
+                                const ref = branchSha || branch
+                                if (!showCode) {
+                                  const url = 'https://github.com/' + repoName + '/blob/' + ref + '/' + entry.path.split('/').map(encodeURIComponent).join('/')
+                                  return openExternal(url)
+                                }
+                                loadFile(entry.path, ref)
+                              },
                             },
                               h(Icon, { name: entry.type === 'dir' ? 'folder' : 'file' }),
                               span({ className: 'ghc-file-name' }, entry.name),
@@ -1109,6 +1144,17 @@ window.__ModuleLoader__.load({
       const [token, setToken] = useState('')
       const [busy, setBusy] = useState(false)
       const [message, setMessage] = useState('')
+      const [showCodeOption, setShowCodeOption] = useState(codeEnabled())
+      useEffect(() => {
+        const sync = () => setShowCodeOption(codeEnabled())
+        window.addEventListener('ghc-code-change', sync)
+        window.addEventListener('storage', sync)
+        return () => {
+          window.removeEventListener('ghc-code-change', sync)
+          window.removeEventListener('storage', sync)
+        }
+      }, [])
+
       const [cache, setCache] = useState(null)
       const [cacheError, setCacheError] = useState('')
       const [cacheBusy, setCacheBusy] = useState(false)
@@ -1178,6 +1224,23 @@ window.__ModuleLoader__.load({
               h('option', { value: 'zh' }, '中文'),
               h('option', { value: 'en' }, 'English'),
             ),
+          ),
+        ),
+        h('div', { className: 'ghc-sec' },
+          h('div', { className: 'ghc-sec-title' }, '显示'),
+          h('label', { className: 'ghc-check' },
+            h('input', {
+              type: 'checkbox',
+              checked: showCodeOption,
+              onChange: (e) => {
+                setShowCodeOption(e.target.checked)
+                setCodeEnabled(e.target.checked)
+              },
+            }),
+            span(null, '在文件页显示代码预览'),
+          ),
+          h('div', { className: 'ghc-muted', style: { fontSize: 10.5, marginTop: 4, lineHeight: 1.7 } },
+            '关闭后文件页只显示文件列表，点文件直接在浏览器打开；缓存与分支浏览不受影响。',
           ),
         ),
         h('div', { className: 'ghc-sec' },
