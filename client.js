@@ -88,6 +88,15 @@ window.__ModuleLoader__.load({
       '已读': 'Read',
       '没有通知': 'No notifications',
       '检查间隔': 'Check interval',
+      '刷新': 'Refresh',
+      '间隔': 'Interval',
+      '不检查': 'Off',
+      '15 分钟': '15 minutes',
+      '30 分钟': '30 minutes',
+      '1 小时': '1 hour',
+      '2 小时': '2 hours',
+      '立即刷新': 'Refresh now',
+      '控制台、悬浮窗和通知共用这个计时器，默认 1 小时；修改后会重置倒计时。': 'One shared timer for the console, capsule and notifications. Defaults to 1 hour; changing it resets the countdown.',
       '立即检查': 'Check now',
       '不检查': 'Off',
       '有未读时，顶栏铃铛和右下角悬浮胶囊会显示未读数。': 'Unread counts appear on the header bell and the floating capsule.',
@@ -262,15 +271,58 @@ window.__ModuleLoader__.load({
     const CLIENT_BRANCH_CACHE = new Map()
     const CLIENT_CACHE_TTL = 2 * 60 * 1000
 
-    const NOTIF = { data: null, loading: false, error: '', subs: new Set(), timer: null, at: 0 }
-    const notifMinutes = () => {
+    const NOTIF = { data: null, loading: false, error: '', subs: new Set(), at: 0 }
+
+    const REFRESH_KEY = 'ghc.refresh.mins'
+    const REFRESH = { timer: null, nextAt: 0, subs: new Set() }
+    const refreshMinutes = () => {
       try {
-        const raw = localStorage.getItem('ghc.notify.mins')
-        const value = raw == null ? 10 : Number(raw)
-        return Number.isFinite(value) && value > 0 ? value : 0
+        const raw = localStorage.getItem(REFRESH_KEY)
+        if (raw != null) {
+          const value = Number(raw)
+          return Number.isFinite(value) && value > 0 ? value : 0
+        }
+        const legacy = Number(localStorage.getItem('ghc.notify.mins'))
+        return Number.isFinite(legacy) && legacy > 0 ? legacy : 60
       } catch (error) {
-        return 10
+        return 60
       }
+    }
+    const refreshSubscribers = () => {
+      for (const cb of REFRESH.subs) {
+        try { cb() } catch (error) {}
+      }
+    }
+    const scheduleRefresh = () => {
+      if (REFRESH.timer) {
+        window.clearInterval(REFRESH.timer)
+        REFRESH.timer = null
+      }
+      const minutes = refreshMinutes()
+      if (!minutes) {
+        REFRESH.nextAt = 0
+        return
+      }
+      REFRESH.nextAt = Date.now() + minutes * 60 * 1000
+      REFRESH.timer = window.setInterval(() => {
+        REFRESH.nextAt = Date.now() + minutes * 60 * 1000
+        refreshSubscribers()
+      }, minutes * 60 * 1000)
+    }
+    const subscribeRefresh = (cb) => {
+      REFRESH.subs.add(cb)
+      if (!REFRESH.timer) scheduleRefresh()
+      return () => {
+        REFRESH.subs.delete(cb)
+        if (!REFRESH.subs.size && REFRESH.timer) {
+          window.clearInterval(REFRESH.timer)
+          REFRESH.timer = null
+        }
+      }
+    }
+    const refreshNow = () => {
+      scheduleRefresh()
+      refreshSubscribers()
     }
     const notifySubs = () => {
       for (const cb of NOTIF.subs) {
@@ -293,17 +345,10 @@ window.__ModuleLoader__.load({
         notifySubs()
       }
     }
-    const ensureNotifLoop = () => {
-      if (NOTIF.timer) { clearInterval(NOTIF.timer); NOTIF.timer = null }
-      const minutes = notifMinutes()
-      if (!minutes) return
-      NOTIF.timer = setInterval(() => loadNotifications(true), minutes * 60 * 1000)
-    }
     const subscribeNotif = (cb) => {
       NOTIF.subs.add(cb)
       cb(NOTIF)
       if (!NOTIF.data && !NOTIF.loading) loadNotifications(true)
-      ensureNotifLoop()
       return () => { NOTIF.subs.delete(cb) }
     }
     const TAB_ID = 'github-console'
@@ -723,7 +768,6 @@ window.__ModuleLoader__.load({
       const [open, setOpen] = useState(false)
       const [summary, setSummary] = useState(null)
       const [refreshedAt, setRefreshedAt] = useState(0)
-      const [nextAt, setNextAt] = useState(0)
       const [now, setNow] = useState(Date.now())
       const [notifData, setNotifData] = useState(null)
       const [error, setError] = useState('')
@@ -766,9 +810,8 @@ window.__ModuleLoader__.load({
           setSummary(await request('/summary?t=' + Date.now()))
           const stamp = Date.now()
           setRefreshedAt(stamp)
-          const minutes = notifMinutes()
-          setNextAt(minutes ? stamp + minutes * 60 * 1000 : 0)
           setNow(stamp)
+          scheduleRefresh()
         } catch (err) {
           setError(err.message)
         } finally {
@@ -783,19 +826,17 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         if (!enabled || !open) return
-        const id = window.setInterval(() => {
-          const stamp = Date.now()
-          setNow(stamp)
-          if (nextAt && stamp >= nextAt && !busy) load()
-        }, 1000)
+        const id = window.setInterval(() => setNow(Date.now()), 1000)
         return () => window.clearInterval(id)
-      }, [enabled, open, nextAt, busy])
+      }, [enabled, open])
 
       useEffect(() => {
-        const onIntervalChange = () => { if (enabled && open) load() }
-        window.addEventListener('ghc-notify-change', onIntervalChange)
-        return () => window.removeEventListener('ghc-notify-change', onIntervalChange)
-      }, [enabled, open])
+        if (!enabled) return
+        return subscribeRefresh(() => {
+          load()
+          loadNotifications(true)
+        })
+      }, [enabled])
 
       useEffect(() => {
         if (!open) return
@@ -879,7 +920,7 @@ window.__ModuleLoader__.load({
       const stars = summary ? summary.repos.reduce((sum, repo) => sum + (repo.stars || 0), 0) : 0
       const issues = summary ? summary.repos.reduce((sum, repo) => sum + (repo.openIssues || 0), 0) : 0
       const dragCursor = dragging ? 'grabbing' : 'grab'
-      const remain = nextAt ? Math.max(0, Math.ceil((nextAt - now) / 1000)) : 0
+      const remain = REFRESH.nextAt ? Math.max(0, Math.ceil((REFRESH.nextAt - now) / 1000)) : 0
       const remainLabel = remain ? Math.floor(remain / 60) + ':' + String(remain % 60).padStart(2, '0') : ''
 
       if (!open) {
@@ -940,7 +981,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'ghc-cap-actions' },
             h('button', {
               className: 'ghc-btn',
-              onClick: load,
+              onClick: refreshNow,
               disabled: busy,
               title: remainLabel ? '距离下次自动刷新 ' + remainLabel : '手动刷新',
             }, busy ? '刷新中…' : (remainLabel ? '刷新 ' + remainLabel : '刷新')),
@@ -1444,7 +1485,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false)
       const [message, setMessage] = useState('')
       const [showCodeOption, setShowCodeOption] = useState(codeEnabled())
-      const [notifMins, setNotifMins] = useState(notifMinutes())
+      const [refreshMins, setRefreshMins] = useState(refreshMinutes())
       const [cache, setCache] = useState(null)
       const [cacheError, setCacheError] = useState('')
       const [cacheBusy, setCacheBusy] = useState(false)
@@ -1587,28 +1628,32 @@ window.__ModuleLoader__.load({
         ),
 
         h('div', { className: 'ghc-card' },
-          h('div', { className: 'ghc-card-title' }, '通知'),
+          h('div', { className: 'ghc-card-title' }, '刷新'),
           h('div', { className: 'ghc-field' },
-            span({ className: 'ghc-field-label' }, '检查间隔'),
+            span({ className: 'ghc-field-label' }, '间隔'),
             div({ className: 'ghc-field-body' },
               h('select', {
                 className: 'ghc-select',
-                value: String(notifMins),
+                value: String(refreshMins),
                 onChange: (e) => {
                   const value = Number(e.target.value)
-                  setNotifMins(value)
-                  try { localStorage.setItem('ghc.notify.mins', String(value)) } catch (error) {}
-                  ensureNotifLoop()
-                  loadNotifications(true)
-                  window.dispatchEvent(new Event('ghc-notify-change'))
+                  setRefreshMins(value)
+                  try { localStorage.setItem('ghc.refresh.mins', String(value)) } catch (error) {}
+                  scheduleRefresh()
                 },
               },
-                [0, 5, 10, 30].map((mins) => h('option', { key: mins, value: String(mins) }, mins ? mins + ' 分钟' : '不检查')),
+                [
+                  [0, '不检查'],
+                  [15, '15 分钟'],
+                  [30, '30 分钟'],
+                  [60, '1 小时'],
+                  [120, '2 小时'],
+                ].map((pair) => h('option', { key: pair[0], value: String(pair[0]) }, pair[1])),
               ),
-              h('button', { className: 'ghc-btn blue small', onClick: () => loadNotifications(true) }, '立即检查'),
+              h('button', { className: 'ghc-btn blue small', onClick: refreshNow }, '立即刷新'),
             ),
           ),
-          h('div', { className: 'ghc-hint' }, '有未读时，顶栏铃铛和右下角悬浮胶囊会显示未读数。'),
+          h('div', { className: 'ghc-hint' }, '控制台、悬浮窗和通知共用这个计时器，默认 1 小时；修改后会重置倒计时。'),
         ),
 
         h('div', { className: 'ghc-card' },
@@ -1735,6 +1780,11 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
+      useEffect(() => subscribeRefresh(() => {
+        loadSummary(true)
+        loadNotifications(true)
+      }), [loadSummary])
+
       const loadSearch = useCallback(async (q, page, type) => {
         const term = String(q || '').trim()
         if (!term) return
@@ -1787,6 +1837,7 @@ window.__ModuleLoader__.load({
         try {
           await loadSummary(true)
           if (view === 'repo' && repoName) await loadRepo(repoName)
+          scheduleRefresh()
         } finally {
           setRefreshBusy(false)
         }
