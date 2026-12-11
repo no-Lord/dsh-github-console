@@ -378,6 +378,8 @@ window.__ModuleLoader__.load({
 
     const TOPICS_CSS = ".ghc-topics { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }\n.ghc-topics.detail { margin-bottom: 10px; }\n.ghc-topic { font-size: 9.5px; padding: 0 6px; border-radius: 999px; background: rgba(79,124,247,.12); border: 1px solid rgba(79,124,247,.28); color: var(--ghc-blue); line-height: 15px; }\n"
 
+    const HEADTIMER_CSS = ".ghc-head-timer { font-size: 10px; color: rgba(255,255,255,.9); background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.22); border-radius: 999px; padding: 2px 7px; white-space: nowrap; flex: none; }\n"
+
     const ensureStyles = () => {
       let style = document.getElementById('ghc-style')
       if (!style) {
@@ -385,7 +387,7 @@ window.__ModuleLoader__.load({
         style.id = 'ghc-style'
         document.head.appendChild(style)
       }
-      style.textContent = CSS + CAP_CSS + THEME_CSS + BUTTON_CSS + VIVID_CSS + HEAD_CSS + SEARCHBAR_CSS + FILE_CSS + ACTIONSBAR_CSS + SPLIT_CSS + SETTINGS_CSS + NOTIF_CSS + CAPMETA_CSS + TOPICS_CSS
+      style.textContent = CSS + CAP_CSS + THEME_CSS + BUTTON_CSS + VIVID_CSS + HEAD_CSS + SEARCHBAR_CSS + FILE_CSS + ACTIONSBAR_CSS + SPLIT_CSS + SETTINGS_CSS + NOTIF_CSS + CAPMETA_CSS + TOPICS_CSS + HEADTIMER_CSS
     }
 
     const fmtNum = (n) => (typeof n === 'number' ? (n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n)) : '—')
@@ -1720,6 +1722,12 @@ window.__ModuleLoader__.load({
       const [capsuleOn, setCapsuleOn] = useState(capsuleEnabled())
       const [toast, setToast] = useState(null)
       const [notifSnap, setNotifSnap] = useState({ data: null, loading: false, error: '' })
+      const [clock, setClock] = useState(Date.now())
+
+      useEffect(() => {
+        const id = window.setInterval(() => setClock(Date.now()), 1000)
+        return () => window.clearInterval(id)
+      }, [])
       const [, setLangTick] = useState(0)
 
       useEffect(() => subscribeNotif((snap) => setNotifSnap({ data: snap.data, loading: snap.loading, error: snap.error })), [])
@@ -1958,6 +1966,11 @@ window.__ModuleLoader__.load({
       }
 
       const account = summary && summary.account
+      const remainSeconds = REFRESH.nextAt ? Math.max(0, Math.ceil((REFRESH.nextAt - clock) / 1000)) : 0
+      const remainLabel = remainSeconds ? Math.floor(remainSeconds / 60) + ':' + String(remainSeconds % 60).padStart(2, '0') : ''
+      const refreshPill = remainLabel
+        ? (LANG === 'en' ? 'Next ' + remainLabel : '下次刷新 ' + remainLabel)
+        : (LANG === 'en' ? 'Auto refresh off' : '自动刷新已关闭')
 
       return h('div', { className: 'ghc-root' },
         h('div', { className: 'ghc-head' },
@@ -1972,6 +1985,7 @@ window.__ModuleLoader__.load({
                 : '账号 / 组织 / 仓库状态',
             ),
           ),
+          h('span', { className: 'ghc-head-timer', title: '距离下次自动刷新' }, refreshPill),
           h('button', {
             className: 'ghc-iconbtn' + (notifSnap.data && notifSnap.data.unreadCount ? ' has-badge' : ''),
             title: '通知',
