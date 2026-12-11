@@ -1983,6 +1983,7 @@ window.__ModuleLoader__.load({
           h('span', { className: 'ghc-head-timer', title: '距离下次自动刷新' }, refreshPill),
           h('button', {
             className: 'ghc-iconbtn' + (notifSnap.data && notifSnap.data.unreadCount ? ' has-badge' : ''),
+            style: { position: 'relative' },
             title: '通知',
             onClick: () => { setView('notifications'); loadNotifications(true) },
           },
