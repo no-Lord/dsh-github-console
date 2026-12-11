@@ -726,6 +726,7 @@ window.__ModuleLoader__.load({
       })
       const [dragging, setDragging] = useState(false)
       const rootRef = useRef(null)
+      const anchorRef = useRef(null)
       const dragRef = useRef(null)
       const movedRef = useRef(false)
 
@@ -766,36 +767,35 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         if (!open) return
-        const clamp = () => {
+        const snap = () => {
           const root = rootRef.current
           if (!root) return
           const rect = root.getBoundingClientRect()
+          const anchor = anchorRef.current
+          const centerX = anchor ? anchor.cx : rect.left + rect.width / 2
+          const centerY = anchor ? anchor.cy : rect.top + rect.height / 2
           const margin = 8
-          let dx = 0
-          let dy = 0
-          if (rect.left < margin) dx = margin - rect.left
-          if (rect.right > window.innerWidth - margin) dx = window.innerWidth - margin - rect.right
-          if (rect.top < margin) dy = margin - rect.top
-          if (rect.bottom > window.innerHeight - margin) dy = window.innerHeight - margin - rect.bottom
-          if (!dx && !dy) return
-          setPos((prev) => {
-            const base = prev || { left: rect.left, top: rect.top }
-            return {
-              left: Math.max(6, Math.min(window.innerWidth - rect.width - 6, base.left + dx)),
-              top: Math.max(6, Math.min(window.innerHeight - rect.height - 6, base.top + dy)),
-            }
+          const left = centerX < window.innerWidth / 2
+            ? margin
+            : window.innerWidth - rect.width - margin
+          const top = centerY < window.innerHeight / 2
+            ? margin
+            : window.innerHeight - rect.height - margin
+          setPos({
+            left: Math.max(6, Math.min(window.innerWidth - rect.width - 6, left)),
+            top: Math.max(6, Math.min(window.innerHeight - rect.height - 6, top)),
           })
         }
-        const raf = window.requestAnimationFrame(clamp)
-        window.addEventListener('resize', clamp)
+        const raf = window.requestAnimationFrame(snap)
+        window.addEventListener('resize', snap)
         let observer = null
         if (typeof window.ResizeObserver === 'function' && rootRef.current) {
-          observer = new window.ResizeObserver(clamp)
+          observer = new window.ResizeObserver(snap)
           observer.observe(rootRef.current)
         }
         return () => {
           window.cancelAnimationFrame(raf)
-          window.removeEventListener('resize', clamp)
+          window.removeEventListener('resize', snap)
           if (observer) observer.disconnect()
         }
       }, [open])
@@ -856,7 +856,12 @@ window.__ModuleLoader__.load({
             className: 'ghc-cap-pill',
             title: 'GitHub 控制台（可拖动）',
             onPointerDown: startDrag,
-            onClick: guard(() => setOpen(true)),
+            onClick: guard(() => {
+              const root = rootRef.current
+              const rect = root && root.getBoundingClientRect()
+              anchorRef.current = rect ? { cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2 } : null
+              setOpen(true)
+            }),
             style: { cursor: dragCursor },
           },
             h(GuideIcon, { width: 14, height: 14 }),
