@@ -168,7 +168,7 @@ window.__ModuleLoader__.load({
       '处理中…': 'Working…',
       '最小化': 'Minimize',
       '隐藏': 'Hide',
-      '打开控制台': 'Open console',
+      '打开控制台': 'Console',
       '没有仓库': 'No repositories',
       '加载中…': 'Loading…',
       '已连接 ': 'Connected ',
@@ -374,7 +374,7 @@ window.__ModuleLoader__.load({
 
     const NOTIF_CSS = "\n.ghc-head-row { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }\n.ghc-head-actions { margin-left: auto; display: flex; gap: 6px; }\n.ghc-notif { display: flex; align-items: flex-start; gap: 8px; border: 1px solid rgba(127,127,127,.16); border-radius: 9px; padding: 8px 9px; margin-bottom: 6px; background: var(--dsw-alias-bg-layer-1, #fff); }\n.ghc-notif.unread { border-color: rgba(79,124,247,.45); background: rgba(79,124,247,.08); }\n.ghc-notif-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ghc-blue); margin-top: 4px; flex: none; }\n.ghc-notif-dot.read { background: rgba(127,127,127,.4); }\n.ghc-notif-main { flex: 1; min-width: 0; }\n.ghc-notif-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }\n.ghc-notif-title:hover { color: var(--ghc-blue); }\n.ghc-notif-meta { font-size: 10.5px; color: var(--dsw-alias-label-secondary, #5B6270); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.ghc-bell-badge { position: absolute; top: -2px; right: -2px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 999px; background: var(--ghc-red); color: #fff; font-size: 9px; line-height: 13px; text-align: center; }\n.ghc-cap-unread { font-size: 9.5px; color: #fff; background: var(--ghc-red); border: 0; border-radius: 999px; padding: 1px 5px; cursor: default; }\n.ghc-cap-unread[title] { cursor: pointer; }\n"
 
-    const CAPMETA_CSS = ".ghc-cap-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; color: var(--dsw-alias-label-secondary, #5B6270); margin: 6px 2px 0; }\n"
+    const CAPMETA_CSS = ".ghc-cap-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; font-size: 10px; color: var(--dsw-alias-label-secondary, #5B6270); margin: 6px 2px 0; }\n.ghc-cap-meta span { white-space: nowrap; }\n"
 
     const TOPICS_CSS = ".ghc-topics { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }\n.ghc-topics.detail { margin-bottom: 10px; }\n.ghc-topic { font-size: 9.5px; padding: 0 6px; border-radius: 999px; background: rgba(79,124,247,.12); border: 1px solid rgba(79,124,247,.28); color: var(--ghc-blue); line-height: 15px; }\n"
 
@@ -919,6 +919,16 @@ window.__ModuleLoader__.load({
       const dragCursor = dragging ? 'grabbing' : 'grab'
       const remain = REFRESH.nextAt ? Math.max(0, Math.ceil((REFRESH.nextAt - now) / 1000)) : 0
       const remainLabel = remain ? Math.floor(remain / 60) + ':' + String(remain % 60).padStart(2, '0') : ''
+      const refreshTime = refreshedAt
+        ? new Date(refreshedAt).toLocaleTimeString(LANG === 'en' ? 'en-GB' : 'zh-CN', { hour: '2-digit', minute: '2-digit' })
+        : '—'
+      const unreadCount = notifData ? notifData.unreadCount || 0 : null
+      const metaLeft = LANG === 'en'
+        ? 'Updated ' + refreshTime + (remainLabel ? ' · next in ' + remainLabel : '')
+        : '上次刷新 ' + refreshTime + (remainLabel ? ' · 下次刷新 ' + remainLabel : '')
+      const metaRight = LANG === 'en'
+        ? (unreadCount == null ? 'unread —' : unreadCount + ' unread')
+        : (unreadCount == null ? '未读 —' : unreadCount + ' 未读')
 
       if (!open) {
         return h('div', { className: 'ghc-cap', ref: rootRef, style },
@@ -957,13 +967,13 @@ window.__ModuleLoader__.load({
             h('button', { className: 'ghc-cap-x', title: '最小化', 'aria-label': '最小化', onPointerDown: (e) => e.stopPropagation(), onClick: guard(() => setOpen(false)) }, h(Icon, { name: 'minus', size: 14 })),
           ),
           h('div', { className: 'ghc-cap-stats' },
-            h('div', { className: 'ghc-cap-stat' }, h('b', null, summary ? summary.repos.length : '—'), h('span', null, '仓库')),
-            h('div', { className: 'ghc-cap-stat' }, h('b', null, summary ? stars : '—'), h('span', null, 'star')),
-            h('div', { className: 'ghc-cap-stat' }, h('b', null, summary ? issues : '—'), h('span', null, 'issue')),
+            h('div', { className: 'ghc-cap-stat' }, h('b', null, summary ? summary.repos.length : '—'), h('span', null, LANG === 'en' ? 'Repos' : '仓库')),
+            h('div', { className: 'ghc-cap-stat' }, h('b', null, summary ? stars : '—'), h('span', null, LANG === 'en' ? 'Stars' : 'star')),
+            h('div', { className: 'ghc-cap-stat' }, h('b', null, summary ? issues : '—'), h('span', null, LANG === 'en' ? 'Issues' : 'issue')),
           ),
           h('div', { className: 'ghc-cap-meta' },
-            span(null, '上次刷新 ' + (refreshedAt ? new Date(refreshedAt).toLocaleTimeString(LANG === 'en' ? 'en-US' : 'zh-CN', { hour: '2-digit', minute: '2-digit' }) : '—') + (remainLabel ? ' · 下次刷新 ' + remainLabel : '')),
-            span(null, '通知 ' + (notifData ? (notifData.unreadCount || 0) : '—') + ' 未读'),
+            span(null, metaLeft),
+            span(null, metaRight),
           ),
           h('div', { className: 'ghc-cap-sec' }, '最近推送'),
           repos.length
