@@ -219,7 +219,9 @@ window.__ModuleLoader__.load({
     const API = '/github-console/api'
     const CLIENT_TREE_CACHE = new Map()
     const CLIENT_BRANCH_CACHE = new Map()
+    const CLIENT_REPO_CACHE = new Map()
     const CLIENT_CACHE_TTL = 2 * 60 * 1000
+    const CLIENT_REPO_TTL = 60 * 1000
     const TAB_ID = 'github-console'
 
     const CSS = "\n.ghc-root { height: 100%; display: flex; flex-direction: column; overflow: hidden;\n  font-family: inherit; font-size: 12.5px; color: var(--dsw-alias-label-primary, #15181D);\n  background: var(--dsw-alias-bg-base, transparent); }\n.ghc-scroll { flex: 1; overflow: auto; padding: 10px 12px 18px; }\n.ghc-head { display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-bottom: 1px solid var(--dsw-alias-border-l1, #E7E9EE); }\n.ghc-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--dsw-alias-border-l1, #E7E9EE); flex: none; }\n.ghc-head-main { min-width: 0; flex: 1; }\n.ghc-title { font-weight: 600; font-size: 13px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.ghc-sub { color: var(--dsw-alias-label-secondary, #5B6270); font-size: 11px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.ghc-iconbtn { border: 0; background: transparent; color: var(--dsw-alias-label-secondary, #5B6270); cursor: pointer; padding: 4px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }\n.ghc-iconbtn:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.06)); color: var(--dsw-alias-label-primary, #15181D); }\n.ghc-quota { display: flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 11px; color: var(--dsw-alias-label-secondary, #5B6270); border-bottom: 1px solid var(--dsw-alias-border-l1, #E7E9EE); flex-wrap: wrap; }\n.ghc-quota b { font-weight: 600; color: var(--dsw-alias-label-primary, #15181D); }\n.ghc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-state-success-primary, #2E9E6B); display: inline-block; }\n.ghc-dot.off { background: var(--dsw-alias-state-error-primary, #D14343); }\n.ghc-sec { margin-top: 14px; }\n.ghc-sec-title { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--dsw-alias-label-secondary, #5B6270); margin-bottom: 7px; }\n.ghc-orgs { display: flex; flex-wrap: wrap; gap: 6px; }\n.ghc-org { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px 4px 4px; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); border-radius: 999px; background: transparent; cursor: pointer; color: inherit; font: inherit; }\n.ghc-org:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }\n.ghc-org img { width: 16px; height: 16px; border-radius: 50%; }\n.ghc-toolbar { display: flex; flex-direction: column; gap: 7px; margin: 8px 0; }\n.ghc-search { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); background: var(--dsw-alias-bg-layer-1, #fff); color: inherit; font: inherit; outline: none; }\n.ghc-search:focus { border-color: var(--dsw-alias-brand-primary, #3E6FE0); }\n.ghc-row { display: flex; gap: 6px; align-items: center; }\n.ghc-select { flex: 1; padding: 5px 6px; border-radius: 7px; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); background: var(--dsw-alias-bg-layer-1, #fff); color: inherit; font: inherit; }\n.ghc-chips { display: flex; gap: 4px; }\n.ghc-chip { border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); background: transparent; color: var(--dsw-alias-label-secondary, #5B6270); padding: 3px 8px; border-radius: 999px; font: inherit; font-size: 11px; cursor: pointer; }\n.ghc-chip.active { color: var(--dsw-alias-brand-primary, #3E6FE0); border-color: var(--dsw-alias-brand-primary, #3E6FE0); background: rgba(62,111,224,.08); }\n.ghc-repo { display: block; width: 100%; text-align: left; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); background: transparent; border-radius: 9px; padding: 9px 10px; margin-bottom: 7px; cursor: pointer; color: inherit; font: inherit; }\n.ghc-repo:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)); border-color: var(--dsw-alias-border-l2, #D6DAE2); }\n.ghc-repo-top { display: flex; align-items: center; gap: 6px; }\n.ghc-repo-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }\n.ghc-badge { font-size: 10px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); color: var(--dsw-alias-label-secondary, #5B6270); flex: none; }\n.ghc-badge.private { color: var(--dsw-alias-state-warn-primary, #B87514); border-color: rgba(184,117,20,.35); }\n.ghc-repo-desc { color: var(--dsw-alias-label-secondary, #5B6270); font-size: 11.5px; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n.ghc-meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; font-size: 11px; color: var(--dsw-alias-label-secondary, #5B6270); }\n.ghc-meta b { font-weight: 600; color: var(--dsw-alias-label-primary, #15181D); }\n.ghc-back { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary, #5B6270); font: inherit; font-size: 11.5px; cursor: pointer; padding: 4px 0; }\n.ghc-back:hover { color: var(--dsw-alias-label-primary, #15181D); }\n.ghc-h2 { font-size: 14px; font-weight: 650; margin: 4px 0 2px; overflow-wrap: anywhere; }\n.ghc-desc { color: var(--dsw-alias-label-secondary, #5B6270); font-size: 11.5px; margin: 3px 0 8px; }\n.ghc-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }\n.ghc-pill { display: inline-flex; gap: 4px; align-items: center; font-size: 11px; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); border-radius: 999px; padding: 3px 8px; color: var(--dsw-alias-label-secondary, #5B6270); }\n.ghc-pill b { color: var(--dsw-alias-label-primary, #15181D); font-weight: 600; }\n.ghc-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }\n.ghc-btn { border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); background: var(--dsw-alias-bg-layer-1, #fff); color: inherit; border-radius: 7px; padding: 5px 9px; font: inherit; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }\n.ghc-btn:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }\n.ghc-btn.primary { background: #3E6FE0; border-color: #3E6FE0; color: #fff; }\n.ghc-btn.primary:hover { filter: brightness(1.05); }\n.ghc-btn:disabled { opacity: .55; cursor: default; }\n.ghc-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--dsw-alias-border-l1, #E7E9EE); margin-bottom: 8px; }\n.ghc-tab { border: 0; background: transparent; color: var(--dsw-alias-label-secondary, #5B6270); font: inherit; font-size: 12px; padding: 6px 8px; cursor: pointer; border-bottom: 2px solid transparent; }\n.ghc-tab.active { color: var(--dsw-alias-brand-primary, #3E6FE0); border-bottom-color: var(--dsw-alias-brand-primary, #3E6FE0); }\n.ghc-item { border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); border-radius: 8px; padding: 8px 9px; margin-bottom: 6px; }\n.ghc-item-top { display: flex; gap: 6px; align-items: baseline; }\n.ghc-num { color: var(--dsw-alias-label-secondary, #5B6270); font-size: 11px; flex: none; }\n.ghc-item-title { flex: 1; min-width: 0; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }\n.ghc-item-title:hover { color: var(--dsw-alias-brand-primary, #3E6FE0); }\n.ghc-item-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; color: var(--dsw-alias-label-secondary, #5B6270); margin-top: 4px; align-items: center; }\n.ghc-label { font-size: 10px; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); padding: 0 5px; border-radius: 999px; }\n.ghc-empty { color: var(--dsw-alias-label-secondary, #5B6270); text-align: center; padding: 26px 8px; font-size: 12px; line-height: 1.7; }\n.ghc-error { margin: 10px 0; padding: 9px 10px; border: 1px solid rgba(209,67,67,.35); background: rgba(209,67,67,.06); color: var(--dsw-alias-state-error-primary, #D14343); border-radius: 8px; font-size: 11.5px; line-height: 1.6; }\n.ghc-loading { color: var(--dsw-alias-label-secondary, #5B6270); text-align: center; padding: 30px 0; font-size: 12px; }\n.ghc-modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.28); display: flex; align-items: center; justify-content: center; z-index: 60; }\n.ghc-modal { width: min(420px, calc(100vw - 48px)); background: var(--dsw-alias-bg-layer-1, #fff); border-radius: 12px; padding: 15px 16px 13px; box-shadow: 0 18px 48px rgba(0,0,0,.24); }\n.ghc-modal h3 { margin: 0 0 10px; font-size: 14px; }\n.ghc-field { margin-bottom: 9px; }\n.ghc-field > label { display: block; font-size: 11px; color: var(--dsw-alias-label-secondary, #5B6270); margin-bottom: 3px; }\n.ghc-input, .ghc-textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); border-radius: 7px; padding: 6px 8px; font: inherit; background: var(--dsw-alias-bg-layer-1, #fff); color: inherit; }\n.ghc-textarea { min-height: 76px; resize: vertical; }\n.ghc-check { display: flex; align-items: center; gap: 6px; font-size: 12px; }\n.ghc-modal-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 12px; }\n.ghc-toast { position: sticky; bottom: 8px; margin: 8px 0 0; padding: 7px 9px; border-radius: 8px; font-size: 11.5px; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); background: var(--dsw-alias-bg-layer-1, #fff); color: inherit; box-shadow: 0 6px 18px rgba(0,0,0,.12); white-space: pre-wrap; }\n.ghc-toast.err { border-color: rgba(209,67,67,.35); color: var(--dsw-alias-state-error-primary, #D14343); }\n.ghc-run-ok { color: var(--dsw-alias-state-success-primary, #2E9E6B); }\n.ghc-run-bad { color: var(--dsw-alias-state-error-primary, #D14343); }\n.ghc-run-run { color: var(--dsw-alias-state-warn-primary, #B87514); }\n.ghc-muted { color: var(--dsw-alias-label-secondary, #5B6270); }\n"
@@ -1397,11 +1399,20 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
-      const loadRepo = useCallback(async (fullName) => {
+      const loadRepo = useCallback(async (fullName, force) => {
+        const cached = CLIENT_REPO_CACHE.get(fullName)
+        if (!force && cached && Date.now() - cached.at < CLIENT_REPO_TTL) {
+          setRepoData(cached.data)
+          setRepoError('')
+          setRepoLoading(false)
+          return
+        }
         setRepoLoading(true)
         setRepoError('')
         try {
-          setRepoData(await request('/repo?repo=' + encodeURIComponent(fullName) + '&t=' + Date.now()))
+          const data = await request('/repo?repo=' + encodeURIComponent(fullName) + '&t=' + Date.now())
+          CLIENT_REPO_CACHE.set(fullName, { at: Date.now(), data })
+          setRepoData(data)
         } catch (error) {
           setRepoError(error.message)
         } finally {
@@ -1460,7 +1471,7 @@ window.__ModuleLoader__.load({
         setRefreshBusy(true)
         try {
           await loadSummary(true)
-          if (view === 'repo' && repoName) await loadRepo(repoName)
+          if (view === 'repo' && repoName) await loadRepo(repoName, true)
         } finally {
           setRefreshBusy(false)
         }
@@ -1486,7 +1497,7 @@ window.__ModuleLoader__.load({
             body: JSON.stringify({ kind, repo: repoName, ...payload }),
           })
           notify(data.text || '完成')
-          if (repoName) loadRepo(repoName)
+          if (repoName) loadRepo(repoName, true)
           loadSummary(true)
         } catch (error) {
           notify(error.message, true)
@@ -1525,7 +1536,7 @@ window.__ModuleLoader__.load({
             })
             notify(data.text || 'Issue 已创建')
             setModal(null)
-            loadRepo(repoName)
+            loadRepo(repoName, true)
           } else {
             if (!form.name.trim()) throw new Error('仓库名不能为空')
             const data = await request('/action', {
@@ -1640,7 +1651,7 @@ window.__ModuleLoader__.load({
                   loading: repoLoading,
                   error: repoError,
                   onBack: () => { setView(repoFrom === 'org' ? 'org' : repoFrom === 'search' ? 'search' : 'overview'); setRepoName(''); setRepoData(null) },
-                  onRefresh: () => loadRepo(repoName),
+                  onRefresh: () => loadRepo(repoName, true),
                   onAct: act,
                   onNewIssue: openNewIssue,
                   onStar: starRepo,
