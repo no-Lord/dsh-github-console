@@ -334,7 +334,7 @@ window.__ModuleLoader__.load({
 
     const CAPMETA_CSS = ".ghc-cap-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; color: var(--dsw-alias-label-secondary, #5B6270); margin: 6px 2px 0; }\n"
 
-    const TOPICS_CSS = ".ghc-topics { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }\n.ghc-topic { font-size: 9.5px; padding: 0 6px; border-radius: 999px; background: rgba(79,124,247,.12); border: 1px solid rgba(79,124,247,.28); color: var(--ghc-blue); line-height: 15px; }\n"
+    const TOPICS_CSS = ".ghc-topics { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }\n.ghc-topics.detail { margin-bottom: 10px; }\n.ghc-topic { font-size: 9.5px; padding: 0 6px; border-radius: 999px; background: rgba(79,124,247,.12); border: 1px solid rgba(79,124,247,.28); color: var(--ghc-blue); line-height: 15px; }\n"
 
     const ensureStyles = () => {
       let style = document.getElementById('ghc-style')
@@ -347,9 +347,9 @@ window.__ModuleLoader__.load({
     }
 
     const fmtNum = (n) => (typeof n === 'number' ? (n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n)) : '—')
-    const topicsRow = (repo, limit) =>
+    const topicsRow = (repo, limit, extraClass) =>
       repo && repo.topics && repo.topics.length
-        ? h('div', { className: 'ghc-topics' },
+        ? h('div', { className: 'ghc-topics' + (extraClass ? ' ' + extraClass : '') },
             repo.topics.slice(0, limit || 4).map((topic) => h('span', { key: topic, className: 'ghc-topic' }, topic)),
           )
         : null
@@ -1189,7 +1189,7 @@ window.__ModuleLoader__.load({
           repo.language ? h('span', { className: 'ghc-pill' }, repo.language) : null,
           h('span', { className: 'ghc-pill' }, repo.private ? '私有' : '公开'),
         ),
-        topicsRow(repo, 8),
+        topicsRow(repo, 8, 'detail'),
         h('div', { className: 'ghc-actions' },
           h('button', { className: 'ghc-btn blue', onClick: () => openExternal(repo.htmlUrl) }, h(Icon, { name: 'ext' }), ' 打开网页'),
           h('button', { className: 'ghc-btn green', onClick: onNewIssue }, h(Icon, { name: 'issue' }), ' 新建 Issue'),
