@@ -82,6 +82,7 @@ window.__ModuleLoader__.load({
       '关闭后文件页只显示列表，点文件直接在浏览器打开。': 'When off, the Files tab lists files and opens them on GitHub.',
       '按 commit SHA 缓存；超过上限自动删除最久未访问的文件；关闭磁盘缓存会清理已有缓存。': 'Cached by commit SHA; LRU eviction over the limit; disabling clears the disk cache.',
       '通知': 'Notifications',
+      '未读': 'unread',
       '没有未读': 'No unread',
       '全部已读': 'Mark all read',
       '已读': 'Read',
@@ -206,6 +207,8 @@ window.__ModuleLoader__.load({
       [/ 年前$/, ' yr ago'],
       [/^刚刚$/, 'just now'],
       [/ 条未读$/, ' unread'],
+      [/^上次刷新 /, 'Updated '],
+      [/^通知 (.+) 未读$/, 'Notifications $1 unread'],
       [/ 分钟$/, ' min'],
       [/ 个$/, ''],
       [/ 公开/, ' public'],
@@ -329,6 +332,8 @@ window.__ModuleLoader__.load({
 
     const NOTIF_CSS = "\n.ghc-head-row { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }\n.ghc-head-actions { margin-left: auto; display: flex; gap: 6px; }\n.ghc-notif { display: flex; align-items: flex-start; gap: 8px; border: 1px solid rgba(127,127,127,.16); border-radius: 9px; padding: 8px 9px; margin-bottom: 6px; background: var(--dsw-alias-bg-layer-1, #fff); }\n.ghc-notif.unread { border-color: rgba(79,124,247,.45); background: rgba(79,124,247,.08); }\n.ghc-notif-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ghc-blue); margin-top: 4px; flex: none; }\n.ghc-notif-dot.read { background: rgba(127,127,127,.4); }\n.ghc-notif-main { flex: 1; min-width: 0; }\n.ghc-notif-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }\n.ghc-notif-title:hover { color: var(--ghc-blue); }\n.ghc-notif-meta { font-size: 10.5px; color: var(--dsw-alias-label-secondary, #5B6270); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.ghc-bell-badge { position: absolute; top: -2px; right: -2px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 999px; background: var(--ghc-red); color: #fff; font-size: 9px; line-height: 13px; text-align: center; }\n.ghc-cap-unread { font-size: 9.5px; color: #fff; background: var(--ghc-red); border: 0; border-radius: 999px; padding: 1px 5px; cursor: default; }\n.ghc-cap-unread[title] { cursor: pointer; }\n"
 
+    const CAPMETA_CSS = ".ghc-cap-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; color: var(--dsw-alias-label-secondary, #5B6270); margin: 6px 2px 0; }\n"
+
     const ensureStyles = () => {
       let style = document.getElementById('ghc-style')
       if (!style) {
@@ -336,7 +341,7 @@ window.__ModuleLoader__.load({
         style.id = 'ghc-style'
         document.head.appendChild(style)
       }
-      style.textContent = CSS + CAP_CSS + THEME_CSS + BUTTON_CSS + VIVID_CSS + HEAD_CSS + SEARCHBAR_CSS + FILE_CSS + ACTIONSBAR_CSS + SPLIT_CSS + SETTINGS_CSS + NOTIF_CSS
+      style.textContent = CSS + CAP_CSS + THEME_CSS + BUTTON_CSS + VIVID_CSS + HEAD_CSS + SEARCHBAR_CSS + FILE_CSS + ACTIONSBAR_CSS + SPLIT_CSS + SETTINGS_CSS + NOTIF_CSS + CAPMETA_CSS
     }
 
     const fmtNum = (n) => (typeof n === 'number' ? (n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n)) : '—')
@@ -706,6 +711,7 @@ window.__ModuleLoader__.load({
       const [enabled, setEnabled] = useState(capsuleEnabled())
       const [open, setOpen] = useState(false)
       const [summary, setSummary] = useState(null)
+      const [refreshedAt, setRefreshedAt] = useState(0)
       const [notifData, setNotifData] = useState(null)
       const [error, setError] = useState('')
       const [busy, setBusy] = useState(false)
@@ -745,6 +751,7 @@ window.__ModuleLoader__.load({
         setError('')
         try {
           setSummary(await request('/summary?t=' + Date.now()))
+          setRefreshedAt(Date.now())
         } catch (err) {
           setError(err.message)
         } finally {
@@ -847,6 +854,10 @@ window.__ModuleLoader__.load({
             h('div', { className: 'ghc-cap-stat' }, h('b', null, summary ? summary.repos.length : '—'), h('span', null, '仓库')),
             h('div', { className: 'ghc-cap-stat' }, h('b', null, summary ? stars : '—'), h('span', null, 'star')),
             h('div', { className: 'ghc-cap-stat' }, h('b', null, summary ? issues : '—'), h('span', null, 'issue')),
+          ),
+          h('div', { className: 'ghc-cap-meta' },
+            span(null, '上次刷新 ' + (refreshedAt ? new Date(refreshedAt).toLocaleTimeString(LANG === 'en' ? 'en-US' : 'zh-CN', { hour: '2-digit', minute: '2-digit' }) : '—')),
+            span(null, '通知 ' + (notifData ? (notifData.unreadCount || 0) : '—') + ' 未读'),
           ),
           h('div', { className: 'ghc-cap-sec' }, '最近推送'),
           repos.length
