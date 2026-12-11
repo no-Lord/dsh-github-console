@@ -278,12 +278,8 @@ window.__ModuleLoader__.load({
     const refreshMinutes = () => {
       try {
         const raw = localStorage.getItem(REFRESH_KEY)
-        if (raw != null) {
-          const value = Number(raw)
-          return Number.isFinite(value) && value > 0 ? value : 0
-        }
-        const legacy = Number(localStorage.getItem('ghc.notify.mins'))
-        return Number.isFinite(legacy) && legacy > 0 ? legacy : 60
+        const value = raw == null ? 60 : Number(raw)
+        return Number.isFinite(value) && value > 0 ? value : 0
       } catch (error) {
         return 60
       }
