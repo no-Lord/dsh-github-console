@@ -16,6 +16,10 @@ Requires DSH 0.2.x (verified on 0.2.2-rc.5) and Node >= 22.
 
 Replace desktop with the profile you actually use (web / headless / ...). Fully quit and reopen DSH afterwards; a "GitHub Console" entry appears in the right sidebar guide.
 
+Or install the prebuilt tarball from the GitHub Release (no build step, no npm):
+
+    dsh plugin --profile desktop add https://github.com/no-Lord/dsh-github-console/releases/download/v0.1.0/dsh-github-console-0.1.0.tgz
+
 ### Token
 
 No token is hardcoded. The host reads it from the DSH credential store (record dsh-github/token) and never sends it to the browser. Two ways to configure:

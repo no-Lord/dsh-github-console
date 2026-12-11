@@ -18,6 +18,10 @@ DSH 右侧栏的 GitHub 控制台：账号 / 组织 / 仓库状态看板 + 常�
 
 把 desktop 换成你实际使用的 profile 名（web / headless 等）。装完完全退出并重开 DSH，右侧栏「开始」里会出现「GitHub 控制台」。
 
+也可以直接从 Release 的预构建包安装（不需要构建、不需要 npm）：
+
+    dsh plugin --profile desktop add https://github.com/no-Lord/dsh-github-console/releases/download/v0.1.0/dsh-github-console-0.1.0.tgz
+
 ### 配置 token
 
 插件不写死 token：host 从 DSH 的 credential store 读取（记录 dsh-github/token），不会交给浏览器。两种配法：
