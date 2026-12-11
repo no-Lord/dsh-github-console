@@ -805,6 +805,7 @@ window.__ModuleLoader__.load({
       const [tab, setTab] = useState('files')
       const [busy, setBusy] = useState('')
       const [showCode, setShowCode] = useState(codeEnabled())
+      const loadedRef = useRef('')
       const [parts, setParts] = useState({})
       const [partLoading, setPartLoading] = useState('')
       const [partError, setPartError] = useState('')
@@ -876,6 +877,7 @@ window.__ModuleLoader__.load({
             '/tree?repo=' + encodeURIComponent(repoName) + '&ref=' + encodeURIComponent(useRef) + '&path=' + encodeURIComponent(targetPath || '') + (force ? '&force=1' : ''),
           )
           CLIENT_TREE_CACHE.set(key, { at: Date.now(), data: payload })
+          loadedRef.current = useRef
           if (payload.type === 'file') {
             setFile(payload)
             setSelectedPath(payload.path)
@@ -970,7 +972,21 @@ window.__ModuleLoader__.load({
       }, [tab, repoName])
 
       useEffect(() => {
-        if (repoName && branch) loadPath('', branchSha || branch)
+        if (!repoName) return
+        const guess = (data.repo && data.repo.defaultBranch) || 'main'
+        loadedRef.current = ''
+        loadPath('', guess)
+      }, [repoName])
+
+      useEffect(() => {
+        if (!repoName || !branch) return
+        const ref = branchSha || branch
+        if (loadedRef.current === ref) return
+        if (loadedRef.current === branch) {
+          if (branchSha) loadedRef.current = branchSha
+          return
+        }
+        loadPath('', ref)
       }, [repoName, branch, branchSha])
 
       const run = (name, fn) => async () => {
@@ -1517,7 +1533,8 @@ window.__ModuleLoader__.load({
       const openRepo = (fullName, from) => {
         setRepoFrom(from || view)
         setRepoName(fullName)
-        setRepoData(null)
+        const known = ((summary && summary.repos) || []).find((item) => item.fullName === fullName)
+        setRepoData(known ? { repo: known, quota: (summary && summary.quota) || {}, fetchedAt: Date.now() } : null)
         setView('repo')
         loadRepo(fullName)
       }
