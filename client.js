@@ -764,6 +764,42 @@ window.__ModuleLoader__.load({
         load()
       }, [enabled, summary])
 
+      useEffect(() => {
+        if (!open) return
+        const clamp = () => {
+          const root = rootRef.current
+          if (!root) return
+          const rect = root.getBoundingClientRect()
+          const margin = 8
+          let dx = 0
+          let dy = 0
+          if (rect.left < margin) dx = margin - rect.left
+          if (rect.right > window.innerWidth - margin) dx = window.innerWidth - margin - rect.right
+          if (rect.top < margin) dy = margin - rect.top
+          if (rect.bottom > window.innerHeight - margin) dy = window.innerHeight - margin - rect.bottom
+          if (!dx && !dy) return
+          setPos((prev) => {
+            const base = prev || { left: rect.left, top: rect.top }
+            return {
+              left: Math.max(6, Math.min(window.innerWidth - rect.width - 6, base.left + dx)),
+              top: Math.max(6, Math.min(window.innerHeight - rect.height - 6, base.top + dy)),
+            }
+          })
+        }
+        const raf = window.requestAnimationFrame(clamp)
+        window.addEventListener('resize', clamp)
+        let observer = null
+        if (typeof window.ResizeObserver === 'function' && rootRef.current) {
+          observer = new window.ResizeObserver(clamp)
+          observer.observe(rootRef.current)
+        }
+        return () => {
+          window.cancelAnimationFrame(raf)
+          window.removeEventListener('resize', clamp)
+          if (observer) observer.disconnect()
+        }
+      }, [open])
+
       const startDrag = (e) => {
         if (e.button !== 0) return
         const root = rootRef.current
