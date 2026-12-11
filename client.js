@@ -11,13 +11,22 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const { useCallback, useEffect, useMemo, useRef, useState } = React
-    const LANG = (() => {
+    let LANG = (() => {
       try {
         const saved = localStorage.getItem('ghc.lang')
         if (saved === 'zh' || saved === 'en') return saved
       } catch (error) {}
       return String(navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en'
     })()
+
+    const setLanguage = (next) => {
+      if (next !== 'zh' && next !== 'en') return
+      LANG = next
+      try {
+        localStorage.setItem('ghc.lang', next)
+      } catch (error) {}
+      window.dispatchEvent(new Event('ghc-lang-change'))
+    }
 
     const EN = {
       'GitHub 控制台': 'GitHub Console',
@@ -59,6 +68,19 @@ window.__ModuleLoader__.load({
       '加载提交…': 'Loading commits…',
       '点击左侧文件查看内容': 'Select a file on the left to preview it',
       '关闭预览': 'Close preview',
+      '连接': 'Connection',
+      '状态': 'Status',
+      '语言': 'Language',
+      '代码预览': 'Code preview',
+      '如何获取 token': 'How to get a token',
+      '1. 打开 GitHub 的 Fine-grained tokens（推荐）或 Classic tokens；': '1. Open GitHub Fine-grained tokens (recommended) or Classic tokens;',
+      '2. Generate new token，Name 随便填，Expiration 选 90 天；': '2. Generate new token, any name, expiration 90 days;',
+      '3. 细粒度选 All repositories，权限 Contents/Issues/Pull requests/Actions 读写 + Metadata 读；': '3. Fine-grained: All repositories; Contents/Issues/Pull requests/Actions RW + Metadata R;',
+      '4. 经典 token 勾 repo + workflow；': '4. Classic token: check repo + workflow;',
+      '5. 复制 github_pat_ / ghp_ 开头的字符串粘贴到上面。': '5. Copy the github_pat_ / ghp_ string and paste it above.',
+      '注意：token 只显示一次；组织仓库可能需要管理员批准；缺权限会 403。': 'Note: the token is shown once; org repos may need admin approval; missing scopes return 403.',
+      '关闭后文件页只显示列表，点文件直接在浏览器打开。': 'When off, the Files tab lists files and opens them on GitHub.',
+      '按 commit SHA 缓存；超过上限自动删除最久未访问的文件；关闭磁盘缓存会清理已有缓存。': 'Cached by commit SHA; LRU eviction over the limit; disabling clears the disk cache.',
       '显示': 'Display',
       '在文件页显示代码预览': 'Show code preview in the Files tab',
       '关闭后文件页只显示文件列表，点文件直接在浏览器打开；缓存与分支浏览不受影响。': 'When off, the Files tab only lists files and opens them on GitHub; caching and branches still work.',
@@ -147,6 +169,7 @@ window.__ModuleLoader__.load({
       '6. 点 Generate，复制 github_pat_ / ghp_ 开头的字符串，粘贴到上面的输入框': '6. Click Generate, copy the github_pat_ / ghp_ string and paste it above',
       '注意：token 只显示一次，关掉页面就看不到了；组织仓库需要组织管理员批准这个 token；没权限时 GitHub 会在操作时报 403。': 'Note: the token is shown only once; org repos may need admin approval; GitHub returns 403 when permissions are missing.',
       'token 存在 DSH 的 credential store（记录 dsh-github/token），不会交给浏览器。': 'The token is stored in the DSH credential store (record dsh-github/token) and never sent to the browser.',
+      'Token 存在 DSH 的 credential store（记录 dsh-github/token），不会交给浏览器。': 'The token is stored in the DSH credential store (record dsh-github/token) and never sent to the browser.',
       '权限建议：repo + workflow；要读组织仓库再加 read:org。': 'Suggested scopes: repo + workflow; add read:org to read org repos.',
       '同一个 token 与对话里的 github_* 工具共用。': 'The same token is shared with the github_* tools in chat.',
       '超过上限时自动删除最久未访问的缓存文件；关闭磁盘缓存时会自动清理已有缓存；只缓存你浏览过的目录和文件，不会下载整个仓库。': 'Evicts least-recently-used files when over the limit; clearing the disk cache happens automatically when disabled; only directories/files you browsed are cached — never the whole repo.',
@@ -246,6 +269,8 @@ window.__ModuleLoader__.load({
 
     const SPLIT_CSS = "\n.ghc-split { display: flex; gap: 8px; align-items: flex-start; }\n.ghc-split-left { width: 200px; flex: none; max-height: 520px; overflow: auto; padding-right: 6px; border-right: 1px solid rgba(127,127,127,.16); }\n.ghc-split-right { flex: 1; min-width: 0; } .ghc-split.single .ghc-split-right { display: none; } .ghc-split.single .ghc-split-left { width: 100%; border-right: 0; max-height: none; }\n.ghc-file.active { border-color: var(--ghc-blue); background: rgba(79,124,247,.16); }\n"
 
+    const SETTINGS_CSS = "\n.ghc-settings { display: flex; flex-direction: column; gap: 10px; }\n.ghc-card { border: 1px solid rgba(127,127,127,.18); border-radius: 12px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1, #fff); }\n.ghc-card-title { font-size: 12px; font-weight: 700; margin-bottom: 6px; }\n.ghc-field { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid rgba(127,127,127,.1); }\n.ghc-field:first-of-type { border-top: 0; }\n.ghc-field-label { width: 96px; flex: none; font-size: 11.5px; color: var(--dsw-alias-label-secondary, #5B6270); }\n.ghc-field-body { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .ghc-field-body .ghc-input { flex: 1 1 160px; min-width: 0; }\n.ghc-hint { font-size: 10.5px; color: var(--dsw-alias-label-secondary, #5B6270); line-height: 1.7; margin-top: 6px; }\n.ghc-details { margin-top: 6px; }\n.ghc-details summary { cursor: pointer; font-size: 11px; color: var(--ghc-blue); }\n.ghc-details-body { font-size: 10.5px; color: var(--dsw-alias-label-secondary, #5B6270); line-height: 1.8; margin-top: 4px; }\n"
+
     const ensureStyles = () => {
       let style = document.getElementById('ghc-style')
       if (!style) {
@@ -253,7 +278,7 @@ window.__ModuleLoader__.load({
         style.id = 'ghc-style'
         document.head.appendChild(style)
       }
-      style.textContent = CSS + CAP_CSS + THEME_CSS + BUTTON_CSS + VIVID_CSS + HEAD_CSS + SEARCHBAR_CSS + FILE_CSS + ACTIONSBAR_CSS + SPLIT_CSS
+      style.textContent = CSS + CAP_CSS + THEME_CSS + BUTTON_CSS + VIVID_CSS + HEAD_CSS + SEARCHBAR_CSS + FILE_CSS + ACTIONSBAR_CSS + SPLIT_CSS + SETTINGS_CSS
     }
 
     const fmtNum = (n) => (typeof n === 'number' ? (n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n)) : '—')
@@ -603,6 +628,18 @@ window.__ModuleLoader__.load({
     }
 
     function Capsule() {
+      const [, setLangTick] = useState(0)
+
+      useEffect(() => {
+        const sync = () => setLangTick((tick) => tick + 1)
+        window.addEventListener('ghc-lang-change', sync)
+        window.addEventListener('storage', sync)
+        return () => {
+          window.removeEventListener('ghc-lang-change', sync)
+          window.removeEventListener('storage', sync)
+        }
+      }, [])
+
       const [enabled, setEnabled] = useState(capsuleEnabled())
       const [open, setOpen] = useState(false)
       const [summary, setSummary] = useState(null)
@@ -1208,6 +1245,11 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false)
       const [message, setMessage] = useState('')
       const [showCodeOption, setShowCodeOption] = useState(codeEnabled())
+      const [cache, setCache] = useState(null)
+      const [cacheError, setCacheError] = useState('')
+      const [cacheBusy, setCacheBusy] = useState(false)
+      const [cacheMsg, setCacheMsg] = useState('')
+
       useEffect(() => {
         const sync = () => setShowCodeOption(codeEnabled())
         window.addEventListener('ghc-code-change', sync)
@@ -1217,11 +1259,6 @@ window.__ModuleLoader__.load({
           window.removeEventListener('storage', sync)
         }
       }, [])
-
-      const [cache, setCache] = useState(null)
-      const [cacheError, setCacheError] = useState('')
-      const [cacheBusy, setCacheBusy] = useState(false)
-      const [cacheMsg, setCacheMsg] = useState('')
 
       useEffect(() => {
         let alive = true
@@ -1255,7 +1292,6 @@ window.__ModuleLoader__.load({
           await onSaveToken(token.trim())
           setToken('')
           setMessage('已保存，并验证通过')
-          onRefresh()
         } catch (error) {
           setMessage(error.message)
         } finally {
@@ -1263,142 +1299,123 @@ window.__ModuleLoader__.load({
         }
       }
 
-      return div(null,
-        h('button', { className: 'ghc-back', onClick: onBack }, h(Icon, { name: 'back' }), ' 返回仓库列表'),
-        h('div', { className: 'ghc-h2' }, '连接设置'),
-        h('div', { className: 'ghc-item' },
-          h('div', { className: 'ghc-item-meta' },
-            h('span', { className: 'ghc-dot' + (status && status.connected ? '' : ' off') }),
-            span(null, status && status.connected ? '已连接 ' + (status.account ? '@' + status.account.login : '') : '未连接'),
-            span(null, status && status.source ? '来源：' + status.source : ''),
-          ),
-        ),
-        h('div', { className: 'ghc-sec' },
-          h('div', { className: 'ghc-sec-title' }, LANG === 'en' ? 'Language' : '语言 / Language'),
-          h('div', { className: 'ghc-row' },
-            h('select', {
-              className: 'ghc-select',
-              value: LANG,
-              onChange: (e) => {
-                try { localStorage.setItem('ghc.lang', e.target.value) } catch (error) {}
-                window.location.reload()
-              },
-            },
-              h('option', { value: 'zh' }, '中文'),
-              h('option', { value: 'en' }, 'English'),
-            ),
-          ),
-        ),
-        h('div', { className: 'ghc-sec' },
-          h('div', { className: 'ghc-sec-title' }, '显示'),
-          h('label', { className: 'ghc-check' },
-            h('input', {
-              type: 'checkbox',
-              checked: showCodeOption,
-              onChange: (e) => {
-                setShowCodeOption(e.target.checked)
-                setCodeEnabled(e.target.checked)
-              },
-            }),
-            span(null, '在文件页显示代码预览'),
-          ),
-          h('div', { className: 'ghc-muted', style: { fontSize: 10.5, marginTop: 4, lineHeight: 1.7 } },
-            '关闭后文件页只显示文件列表，点文件直接在浏览器打开；缓存与分支浏览不受影响。',
-          ),
-        ),
-        h('div', { className: 'ghc-sec' },
-          h('div', { className: 'ghc-sec-title' }, '替换 token'),
+      const connected = !!(status && status.connected)
+      const source = status && status.source
+      const accountRaw = status && status.account
+      const accountLogin = typeof accountRaw === 'string' ? accountRaw : (accountRaw && accountRaw.login) || ''
+
+      return div({ className: 'ghc-settings' },
+        h('button', { className: 'ghc-back', onClick: onBack },
+          h(Icon, { name: 'back' }), ' 返回仓库列表'),
+
+        h('div', { className: 'ghc-card' },
+          h('div', { className: 'ghc-card-title' }, '连接'),
           h('div', { className: 'ghc-field' },
-            h('input', {
-              className: 'ghc-input', type: 'password', placeholder: 'ghp_… 或 github_pat_…',
-              value: token, onChange: (e) => setToken(e.target.value),
-            }),
-          ),
-          h('button', { className: 'ghc-btn primary', onClick: save, disabled: busy || !token.trim() }, busy ? '保存中…' : '保存 token'),
-          message ? h('div', { className: message.indexOf('已保存') === 0 ? 'ghc-muted' : 'ghc-error', style: { marginTop: 8 } }, message) : null,
-        ),
-        h('div', { className: 'ghc-sec' },
-          h('div', { className: 'ghc-sec-title' }, '文件缓存'),
-          h('div', { className: 'ghc-item' },
-            h('div', { className: 'ghc-item-meta' },
-              h('span', { className: 'ghc-dot' + (cache && cache.enabled ? '' : ' off') }),
-              span(null, cache ? (cache.enabled ? '磁盘缓存已启用' : '磁盘缓存已关闭') : (cacheError || '读取中…')),
-              cache ? span(null, '已用 ' + fmtSize(cache.usedBytes) + ' / ' + cache.maxMB + ' MB') : null,
-              cache ? span(null, cache.files + ' 个文件') : null,
+            span({ className: 'ghc-field-label' }, '状态'),
+            div({ className: 'ghc-field-body' },
+              h('span', { className: 'ghc-dot' + (connected ? '' : ' off') }),
+              span(null, connected ? '已连接 @' + accountLogin : '未连接'),
+              source ? span({ className: 'ghc-muted' }, '· ') : null,
+              source ? span({ className: 'ghc-muted' }, '来源：' + source) : null,
             ),
           ),
-          h('div', { className: 'ghc-row', style: { marginTop: 8 } },
-            h('label', { className: 'ghc-check' },
+          h('div', { className: 'ghc-field' },
+            span({ className: 'ghc-field-label' }, 'Token'),
+            div({ className: 'ghc-field-body' },
               h('input', {
-                type: 'checkbox',
-                checked: !!(cache && cache.enabled),
-                disabled: !cache || cacheBusy,
-                onChange: (e) => saveCache({ enabled: e.target.checked, maxMB: cache ? cache.maxMB : 200 }),
+                className: 'ghc-input',
+                value: token,
+                placeholder: 'ghp_… 或 github_pat_…',
+                onChange: (e) => setToken(e.target.value),
+                onKeyDown: (e) => { if (e.key === 'Enter') save() },
               }),
-              span(null, '启用磁盘缓存（按 commit SHA 存，重启后仍命中）'),
+              h('button', { className: 'ghc-btn purple small', onClick: save, disabled: busy || !token.trim() }, busy ? '保存中…' : '保存'),
             ),
           ),
-          h('div', { className: 'ghc-row', style: { marginTop: 8 } },
-            span({ className: 'ghc-muted' }, '上限'),
-            h('input', {
-              className: 'ghc-input',
-              style: { width: 88 },
-              type: 'number',
-              min: 20,
-              max: 4096,
-              value: cache ? cache.maxMB : '',
-              disabled: !cache || cacheBusy,
-              onChange: (e) => setCache((prev) => (prev ? { ...prev, maxMB: Number(e.target.value) } : prev)),
-            }),
-            span({ className: 'ghc-muted' }, 'MB'),
-            h('button', {
-              className: 'ghc-btn blue small',
-              disabled: !cache || cacheBusy,
-              onClick: () => saveCache({ enabled: cache.enabled, maxMB: cache.maxMB }),
-            }, '保存'),
-            h('button', {
-              className: 'ghc-btn danger small',
-              disabled: cacheBusy,
-              onClick: () => saveCache({ clear: true, enabled: cache ? cache.enabled : true, maxMB: cache ? cache.maxMB : 200 }),
-            }, '清理缓存'),
-          ),
-          cacheMsg ? div({ className: cacheMsg === '已保存' ? 'ghc-muted' : 'ghc-error', style: { marginTop: 6, fontSize: 11.5 } }, cacheMsg) : null,
-          h('div', { className: 'ghc-muted', style: { fontSize: 10.5, marginTop: 6, lineHeight: 1.7 } },
-            '超过上限时自动删除最久未访问的缓存文件；关闭磁盘缓存时会自动清理已有缓存；只缓存你浏览过的目录和文件，不会下载整个仓库。',
-          ),
-        ),
-        h('div', { className: 'ghc-sec' },
-          h('div', { className: 'ghc-sec-title' }, '在哪里获取 token'),
-          h('div', { className: 'ghc-muted', style: { fontSize: 11.5, lineHeight: 1.85 } },
-            span(null, '1. 打开 GitHub 的 '),
-            span({ className: 'ghc-link', onClick: () => openExternal('https://github.com/settings/tokens?type=beta') }, 'Fine-grained tokens'),
-            span(null, '（推荐）或 '),
-            span({ className: 'ghc-link', onClick: () => openExternal('https://github.com/settings/tokens/new') }, 'Classic tokens'),
-            h('br'),
-            span(null, '2. 点 Generate new token，Name 随便填（如 dsh-github），Expiration 选 90 天'),
-            h('br'),
-            span(null, '3. 细粒度：Repository access 选 All repositories（或只选要管的仓库）'),
-            h('br'),
-            span(null, '4. 权限勾选：Contents RW、Issues RW、Pull requests RW、Actions RW、Metadata R'),
-            h('br'),
-            span(null, '5. 经典 token：勾选 repo + workflow 两个 scope'),
-            h('br'),
-            span(null, '6. 点 Generate，复制 github_pat_ / ghp_ 开头的字符串，粘贴到上面的输入框'),
+          message ? div({ className: message === '已保存，并验证通过' ? 'ghc-muted' : 'ghc-error', style: { fontSize: 11.5 } }, message) : null,
+          h('div', { className: 'ghc-hint' }, 'Token 存在 DSH 的 credential store（记录 dsh-github/token），不会交给浏览器。'),
+          h('details', { className: 'ghc-details' },
+            h('summary', null, '如何获取 token'),
+            h('div', { className: 'ghc-details-body' },
+              '1. 打开 GitHub 的 Fine-grained tokens（推荐）或 Classic tokens；',
+              h('br'),
+              '2. Generate new token，Name 随便填，Expiration 选 90 天；',
+              h('br'),
+              '3. 细粒度选 All repositories，权限 Contents/Issues/Pull requests/Actions 读写 + Metadata 读；',
+              h('br'),
+              '4. 经典 token 勾 repo + workflow；',
+              h('br'),
+              '5. 复制 github_pat_ / ghp_ 开头的字符串粘贴到上面。',
+              h('br'),
+              '注意：token 只显示一次；组织仓库可能需要管理员批准；缺权限会 403。',
+            ),
           ),
           h('div', { style: { marginTop: 8 } },
-            h('button', { className: 'ghc-btn blue', onClick: () => openExternal('https://github.com/settings/tokens') }, '打开 GitHub 令牌设置页'),
-          ),
-          h('div', { className: 'ghc-muted', style: { fontSize: 10.5, marginTop: 6, lineHeight: 1.7 } },
-            '注意：token 只显示一次，关掉页面就看不到了；组织仓库需要组织管理员批准这个 token；没权限时 GitHub 会在操作时报 403。',
+            h('button', { className: 'ghc-btn blue small', onClick: () => openExternal('https://github.com/settings/tokens') }, '打开 GitHub 令牌设置页'),
           ),
         ),
-        h('div', { className: 'ghc-sec' },
-          h('div', { className: 'ghc-sec-title' }, '说明'),
-          h('div', { className: 'ghc-muted', style: { fontSize: 11.5, lineHeight: 1.75 } },
-            'token 存在 DSH 的 credential store（记录 dsh-github/token），不会交给浏览器。', h('br'),
-            '权限建议：repo + workflow；要读组织仓库再加 read:org。', h('br'),
-            '同一个 token 与对话里的 github_* 工具共用。',
+
+        h('div', { className: 'ghc-card' },
+          h('div', { className: 'ghc-card-title' }, '显示'),
+          h('div', { className: 'ghc-field' },
+            span({ className: 'ghc-field-label' }, '语言'),
+            div({ className: 'ghc-field-body' },
+              h('select', {
+                className: 'ghc-select',
+                value: LANG,
+                onChange: (e) => setLanguage(e.target.value),
+              },
+                h('option', { value: 'zh' }, '中文'),
+                h('option', { value: 'en' }, 'English'),
+              ),
+            ),
           ),
+          h('div', { className: 'ghc-field' },
+            span({ className: 'ghc-field-label' }, '代码预览'),
+            div({ className: 'ghc-field-body' },
+              h('label', { className: 'ghc-check' },
+                h('input', {
+                  type: 'checkbox',
+                  checked: showCodeOption,
+                  onChange: (e) => { setShowCodeOption(e.target.checked); setCodeEnabled(e.target.checked) },
+                }),
+                span(null, '在文件页显示代码预览'),
+              ),
+            ),
+          ),
+          h('div', { className: 'ghc-hint' }, '关闭后文件页只显示列表，点文件直接在浏览器打开。'),
+        ),
+
+        h('div', { className: 'ghc-card' },
+          h('div', { className: 'ghc-card-title' }, '文件缓存'),
+          h('div', { className: 'ghc-field' },
+            span({ className: 'ghc-field-label' }, '状态'),
+            div({ className: 'ghc-field-body' },
+              h('span', { className: 'ghc-dot' + (cache && cache.enabled ? '' : ' off') }),
+              span(null, cache ? (cache.enabled ? '磁盘缓存已启用' : '磁盘缓存已关闭') : (cacheError || '读取中…')),
+              cache ? span({ className: 'ghc-muted' }, '已用 ' + fmtSize(cache.usedBytes) + ' / ' + cache.maxMB + ' MB · ' + cache.files + ' 个文件') : null,
+            ),
+          ),
+          h('div', { className: 'ghc-field' },
+            span({ className: 'ghc-field-label' }, '上限'),
+            div({ className: 'ghc-field-body' },
+              h('input', {
+                className: 'ghc-input',
+                style: { width: 80 },
+                type: 'number',
+                min: 20,
+                max: 4096,
+                value: cache ? cache.maxMB : '',
+                disabled: !cache || cacheBusy,
+                onChange: (e) => setCache((prev) => (prev ? { ...prev, maxMB: Number(e.target.value) } : prev)),
+              }),
+              span({ className: 'ghc-muted' }, 'MB'),
+              h('button', { className: 'ghc-btn blue small', disabled: !cache || cacheBusy, onClick: () => saveCache({ enabled: cache.enabled, maxMB: cache.maxMB }) }, '保存'),
+              h('button', { className: 'ghc-btn danger small', disabled: cacheBusy, onClick: () => saveCache({ clear: true, enabled: cache ? cache.enabled : true, maxMB: cache ? cache.maxMB : 200 }) }, '清理缓存'),
+            ),
+          ),
+          cacheMsg ? div({ className: cacheMsg === '已保存' ? 'ghc-muted' : 'ghc-error', style: { fontSize: 11.5 } }, cacheMsg) : null,
+          h('div', { className: 'ghc-hint' }, '按 commit SHA 缓存；超过上限自动删除最久未访问的文件；关闭磁盘缓存会清理已有缓存。'),
         ),
       )
     }
@@ -1425,6 +1442,17 @@ window.__ModuleLoader__.load({
       const [status, setStatus] = useState(null)
       const [capsuleOn, setCapsuleOn] = useState(capsuleEnabled())
       const [toast, setToast] = useState(null)
+      const [, setLangTick] = useState(0)
+
+      useEffect(() => {
+        const sync = () => setLangTick((tick) => tick + 1)
+        window.addEventListener('ghc-lang-change', sync)
+        window.addEventListener('storage', sync)
+        return () => {
+          window.removeEventListener('ghc-lang-change', sync)
+          window.removeEventListener('storage', sync)
+        }
+      }, [])
       const [query, setQuery] = useState('')
       const [sort, setSort] = useState('pushed')
       const [vis, setVis] = useState('all')

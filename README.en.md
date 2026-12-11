@@ -39,7 +39,7 @@ Suggested permissions: classic token with repo + workflow; fine-grained with Con
 - Actions: create repository (personal or org, private/public), create/close issues, merge PRs, re-run CI, star, open on GitHub
 - Floating capsule (optional): a draggable pill showing repo/star/issue counts; expandable card with recent repos, minimize, hide
 - File cache: content-addressed by commit SHA, stored on disk, with a size limit and automatic eviction; configurable in settings
-- Settings: connection status and token source, replace token, where to get a token, cache controls, language switch (Chinese / English), code preview toggle
+- Settings: connection status and token source, replace token, where to get a token, cache controls, language switch (Chinese / English, applied instantly), code preview toggle
 
 ## Data and security
 
