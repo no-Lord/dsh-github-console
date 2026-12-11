@@ -380,6 +380,8 @@ window.__ModuleLoader__.load({
 
     const HEADTIMER_CSS = ".ghc-head-timer { font-size: 10px; color: rgba(255,255,255,.9); background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.22); border-radius: 999px; padding: 2px 7px; white-space: nowrap; flex: none; }\n"
 
+    const BELL_CSS = ".ghc-iconbtn.has-badge svg { position: relative; z-index: 2; }\n.ghc-bell-badge { position: absolute; top: -3px; right: -5px; min-width: 14px; height: 14px; padding: 0 2px; box-sizing: border-box; border-radius: 999px; background: var(--ghc-red); color: #fff; font-size: 8px; line-height: 14px; font-weight: 600; text-align: center; z-index: 1; box-shadow: 0 0 0 1.5px rgba(62,111,224,.95); }\n"
+
     const ensureStyles = () => {
       let style = document.getElementById('ghc-style')
       if (!style) {
@@ -387,7 +389,7 @@ window.__ModuleLoader__.load({
         style.id = 'ghc-style'
         document.head.appendChild(style)
       }
-      style.textContent = CSS + CAP_CSS + THEME_CSS + BUTTON_CSS + VIVID_CSS + HEAD_CSS + SEARCHBAR_CSS + FILE_CSS + ACTIONSBAR_CSS + SPLIT_CSS + SETTINGS_CSS + NOTIF_CSS + CAPMETA_CSS + TOPICS_CSS + HEADTIMER_CSS
+      style.textContent = CSS + CAP_CSS + THEME_CSS + BUTTON_CSS + VIVID_CSS + HEAD_CSS + SEARCHBAR_CSS + FILE_CSS + ACTIONSBAR_CSS + SPLIT_CSS + SETTINGS_CSS + NOTIF_CSS + CAPMETA_CSS + TOPICS_CSS + HEADTIMER_CSS + BELL_CSS
     }
 
     const fmtNum = (n) => (typeof n === 'number' ? (n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n)) : '—')
