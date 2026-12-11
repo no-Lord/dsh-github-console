@@ -924,13 +924,9 @@ window.__ModuleLoader__.load({
       const refreshTime = refreshedAt
         ? new Date(refreshedAt).toLocaleTimeString(LANG === 'en' ? 'en-GB' : 'zh-CN', { hour: '2-digit', minute: '2-digit' })
         : '—'
-      const unreadCount = notifData ? notifData.unreadCount || 0 : null
       const metaLeft = LANG === 'en'
         ? 'Updated ' + refreshTime + (remainLabel ? ' · next in ' + remainLabel : '')
         : '上次刷新 ' + refreshTime + (remainLabel ? ' · 下次刷新 ' + remainLabel : '')
-      const metaRight = LANG === 'en'
-        ? (unreadCount == null ? 'unread —' : unreadCount + ' unread')
-        : (unreadCount == null ? '未读 —' : unreadCount + ' 未读')
 
       if (!open) {
         return h('div', { className: 'ghc-cap', ref: rootRef, style },
@@ -975,7 +971,6 @@ window.__ModuleLoader__.load({
           ),
           h('div', { className: 'ghc-cap-meta' },
             span(null, metaLeft),
-            span(null, metaRight),
           ),
           h('div', { className: 'ghc-cap-sec' }, '最近推送'),
           repos.length
