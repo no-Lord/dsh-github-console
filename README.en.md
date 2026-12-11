@@ -39,6 +39,7 @@ Suggested permissions: classic token with repo + workflow; fine-grained with Con
 - Actions: create repository (personal or org, private/public), create/close issues, merge PRs, re-run CI, star, open on GitHub
 - Floating capsule (optional): a draggable pill showing repo/star/issue counts; expandable card with recent repos, minimize, hide
 - File cache: content-addressed by commit SHA, stored on disk, with a size limit and automatic eviction; configurable in settings
+- Notifications: unread badge on the header bell + a notifications view (unread/recent, mark one/all as read), polling every 5/10/30 min or off; the floating capsule mirrors the unread count
 - Settings: connection status and token source, replace token, where to get a token, cache controls, language switch (Chinese / English, applied instantly), code preview toggle
 
 ## Data and security
@@ -62,6 +63,7 @@ Suggested permissions: classic token with repo + workflow; fine-grained with Con
 | GET | /github-console/api/branches?repo=owner/name | branch list |
 | GET | /github-console/api/tree?repo=owner/name&ref=&path= | directory listing / file content |
 | GET | /github-console/api/search?q=&type= | repositories / issues / users / code search |
+| GET | /github-console/api/notifications | unread + recent notifications |
 | GET/POST | /github-console/api/cache | disk cache status / limit, toggle, clear |
 | POST | /github-console/api/action | allowlisted write actions |
 | GET | /github-console/api/status | connection status |

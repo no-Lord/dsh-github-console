@@ -81,6 +81,15 @@ window.__ModuleLoader__.load({
       '注意：token 只显示一次；组织仓库可能需要管理员批准；缺权限会 403。': 'Note: the token is shown once; org repos may need admin approval; missing scopes return 403.',
       '关闭后文件页只显示列表，点文件直接在浏览器打开。': 'When off, the Files tab lists files and opens them on GitHub.',
       '按 commit SHA 缓存；超过上限自动删除最久未访问的文件；关闭磁盘缓存会清理已有缓存。': 'Cached by commit SHA; LRU eviction over the limit; disabling clears the disk cache.',
+      '通知': 'Notifications',
+      '没有未读': 'No unread',
+      '全部已读': 'Mark all read',
+      '已读': 'Read',
+      '没有通知': 'No notifications',
+      '检查间隔': 'Check interval',
+      '立即检查': 'Check now',
+      '不检查': 'Off',
+      '有未读时，顶栏铃铛和右下角悬浮胶囊会显示未读数。': 'Unread counts appear on the header bell and the floating capsule.',
       '显示': 'Display',
       '在文件页显示代码预览': 'Show code preview in the Files tab',
       '关闭后文件页只显示文件列表，点文件直接在浏览器打开；缓存与分支浏览不受影响。': 'When off, the Files tab only lists files and opens them on GitHub; caching and branches still work.',
@@ -196,6 +205,8 @@ window.__ModuleLoader__.load({
       [/ 个月前$/, ' mo ago'],
       [/ 年前$/, ' yr ago'],
       [/^刚刚$/, 'just now'],
+      [/ 条未读$/, ' unread'],
+      [/ 分钟$/, ' min'],
       [/ 个$/, ''],
       [/ 公开/, ' public'],
       [/ 私有/, ' private'],
@@ -247,6 +258,51 @@ window.__ModuleLoader__.load({
     const CLIENT_TREE_CACHE = new Map()
     const CLIENT_BRANCH_CACHE = new Map()
     const CLIENT_CACHE_TTL = 2 * 60 * 1000
+
+    const NOTIF = { data: null, loading: false, error: '', subs: new Set(), timer: null, at: 0 }
+    const notifMinutes = () => {
+      try {
+        const raw = localStorage.getItem('ghc.notify.mins')
+        const value = raw == null ? 10 : Number(raw)
+        return Number.isFinite(value) && value > 0 ? value : 0
+      } catch (error) {
+        return 10
+      }
+    }
+    const notifySubs = () => {
+      for (const cb of NOTIF.subs) {
+        try { cb(NOTIF) } catch (error) {}
+      }
+    }
+    const loadNotifications = async (force) => {
+      if (NOTIF.loading) return
+      if (!force && NOTIF.data && Date.now() - NOTIF.at < 30 * 1000) return
+      NOTIF.loading = true
+      NOTIF.error = ''
+      notifySubs()
+      try {
+        NOTIF.data = await request('/notifications' + (force ? '?force=1' : ''))
+        NOTIF.at = Date.now()
+      } catch (error) {
+        NOTIF.error = error.message
+      } finally {
+        NOTIF.loading = false
+        notifySubs()
+      }
+    }
+    const ensureNotifLoop = () => {
+      if (NOTIF.timer) { clearInterval(NOTIF.timer); NOTIF.timer = null }
+      const minutes = notifMinutes()
+      if (!minutes) return
+      NOTIF.timer = setInterval(() => loadNotifications(true), minutes * 60 * 1000)
+    }
+    const subscribeNotif = (cb) => {
+      NOTIF.subs.add(cb)
+      cb(NOTIF)
+      if (!NOTIF.data && !NOTIF.loading) loadNotifications(true)
+      ensureNotifLoop()
+      return () => { NOTIF.subs.delete(cb) }
+    }
     const TAB_ID = 'github-console'
 
     const CSS = "\n.ghc-root { height: 100%; display: flex; flex-direction: column; overflow: hidden;\n  font-family: inherit; font-size: 12.5px; color: var(--dsw-alias-label-primary, #15181D);\n  background: var(--dsw-alias-bg-base, transparent); }\n.ghc-scroll { flex: 1; overflow: auto; padding: 10px 12px 18px; }\n.ghc-head { display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-bottom: 1px solid var(--dsw-alias-border-l1, #E7E9EE); }\n.ghc-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--dsw-alias-border-l1, #E7E9EE); flex: none; }\n.ghc-head-main { min-width: 0; flex: 1; }\n.ghc-title { font-weight: 600; font-size: 13px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.ghc-sub { color: var(--dsw-alias-label-secondary, #5B6270); font-size: 11px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n.ghc-iconbtn { border: 0; background: transparent; color: var(--dsw-alias-label-secondary, #5B6270); cursor: pointer; padding: 4px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }\n.ghc-iconbtn:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.06)); color: var(--dsw-alias-label-primary, #15181D); }\n.ghc-quota { display: flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 11px; color: var(--dsw-alias-label-secondary, #5B6270); border-bottom: 1px solid var(--dsw-alias-border-l1, #E7E9EE); flex-wrap: wrap; }\n.ghc-quota b { font-weight: 600; color: var(--dsw-alias-label-primary, #15181D); }\n.ghc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-state-success-primary, #2E9E6B); display: inline-block; }\n.ghc-dot.off { background: var(--dsw-alias-state-error-primary, #D14343); }\n.ghc-sec { margin-top: 14px; }\n.ghc-sec-title { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--dsw-alias-label-secondary, #5B6270); margin-bottom: 7px; }\n.ghc-orgs { display: flex; flex-wrap: wrap; gap: 6px; }\n.ghc-org { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px 4px 4px; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); border-radius: 999px; background: transparent; cursor: pointer; color: inherit; font: inherit; }\n.ghc-org:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }\n.ghc-org img { width: 16px; height: 16px; border-radius: 50%; }\n.ghc-toolbar { display: flex; flex-direction: column; gap: 7px; margin: 8px 0; }\n.ghc-search { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); background: var(--dsw-alias-bg-layer-1, #fff); color: inherit; font: inherit; outline: none; }\n.ghc-search:focus { border-color: var(--dsw-alias-brand-primary, #3E6FE0); }\n.ghc-row { display: flex; gap: 6px; align-items: center; }\n.ghc-select { flex: 1; padding: 5px 6px; border-radius: 7px; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); background: var(--dsw-alias-bg-layer-1, #fff); color: inherit; font: inherit; }\n.ghc-chips { display: flex; gap: 4px; }\n.ghc-chip { border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); background: transparent; color: var(--dsw-alias-label-secondary, #5B6270); padding: 3px 8px; border-radius: 999px; font: inherit; font-size: 11px; cursor: pointer; }\n.ghc-chip.active { color: var(--dsw-alias-brand-primary, #3E6FE0); border-color: var(--dsw-alias-brand-primary, #3E6FE0); background: rgba(62,111,224,.08); }\n.ghc-repo { display: block; width: 100%; text-align: left; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); background: transparent; border-radius: 9px; padding: 9px 10px; margin-bottom: 7px; cursor: pointer; color: inherit; font: inherit; }\n.ghc-repo:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04)); border-color: var(--dsw-alias-border-l2, #D6DAE2); }\n.ghc-repo-top { display: flex; align-items: center; gap: 6px; }\n.ghc-repo-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }\n.ghc-badge { font-size: 10px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); color: var(--dsw-alias-label-secondary, #5B6270); flex: none; }\n.ghc-badge.private { color: var(--dsw-alias-state-warn-primary, #B87514); border-color: rgba(184,117,20,.35); }\n.ghc-repo-desc { color: var(--dsw-alias-label-secondary, #5B6270); font-size: 11.5px; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n.ghc-meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; font-size: 11px; color: var(--dsw-alias-label-secondary, #5B6270); }\n.ghc-meta b { font-weight: 600; color: var(--dsw-alias-label-primary, #15181D); }\n.ghc-back { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary, #5B6270); font: inherit; font-size: 11.5px; cursor: pointer; padding: 4px 0; }\n.ghc-back:hover { color: var(--dsw-alias-label-primary, #15181D); }\n.ghc-h2 { font-size: 14px; font-weight: 650; margin: 4px 0 2px; overflow-wrap: anywhere; }\n.ghc-desc { color: var(--dsw-alias-label-secondary, #5B6270); font-size: 11.5px; margin: 3px 0 8px; }\n.ghc-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }\n.ghc-pill { display: inline-flex; gap: 4px; align-items: center; font-size: 11px; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); border-radius: 999px; padding: 3px 8px; color: var(--dsw-alias-label-secondary, #5B6270); }\n.ghc-pill b { color: var(--dsw-alias-label-primary, #15181D); font-weight: 600; }\n.ghc-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }\n.ghc-btn { border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); background: var(--dsw-alias-bg-layer-1, #fff); color: inherit; border-radius: 7px; padding: 5px 9px; font: inherit; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }\n.ghc-btn:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }\n.ghc-btn.primary { background: #3E6FE0; border-color: #3E6FE0; color: #fff; }\n.ghc-btn.primary:hover { filter: brightness(1.05); }\n.ghc-btn:disabled { opacity: .55; cursor: default; }\n.ghc-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--dsw-alias-border-l1, #E7E9EE); margin-bottom: 8px; }\n.ghc-tab { border: 0; background: transparent; color: var(--dsw-alias-label-secondary, #5B6270); font: inherit; font-size: 12px; padding: 6px 8px; cursor: pointer; border-bottom: 2px solid transparent; }\n.ghc-tab.active { color: var(--dsw-alias-brand-primary, #3E6FE0); border-bottom-color: var(--dsw-alias-brand-primary, #3E6FE0); }\n.ghc-item { border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); border-radius: 8px; padding: 8px 9px; margin-bottom: 6px; }\n.ghc-item-top { display: flex; gap: 6px; align-items: baseline; }\n.ghc-num { color: var(--dsw-alias-label-secondary, #5B6270); font-size: 11px; flex: none; }\n.ghc-item-title { flex: 1; min-width: 0; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }\n.ghc-item-title:hover { color: var(--dsw-alias-brand-primary, #3E6FE0); }\n.ghc-item-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; color: var(--dsw-alias-label-secondary, #5B6270); margin-top: 4px; align-items: center; }\n.ghc-label { font-size: 10px; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); padding: 0 5px; border-radius: 999px; }\n.ghc-empty { color: var(--dsw-alias-label-secondary, #5B6270); text-align: center; padding: 26px 8px; font-size: 12px; line-height: 1.7; }\n.ghc-error { margin: 10px 0; padding: 9px 10px; border: 1px solid rgba(209,67,67,.35); background: rgba(209,67,67,.06); color: var(--dsw-alias-state-error-primary, #D14343); border-radius: 8px; font-size: 11.5px; line-height: 1.6; }\n.ghc-loading { color: var(--dsw-alias-label-secondary, #5B6270); text-align: center; padding: 30px 0; font-size: 12px; }\n.ghc-modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.28); display: flex; align-items: center; justify-content: center; z-index: 60; }\n.ghc-modal { width: min(420px, calc(100vw - 48px)); background: var(--dsw-alias-bg-layer-1, #fff); border-radius: 12px; padding: 15px 16px 13px; box-shadow: 0 18px 48px rgba(0,0,0,.24); }\n.ghc-modal h3 { margin: 0 0 10px; font-size: 14px; }\n.ghc-field { margin-bottom: 9px; }\n.ghc-field > label { display: block; font-size: 11px; color: var(--dsw-alias-label-secondary, #5B6270); margin-bottom: 3px; }\n.ghc-input, .ghc-textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); border-radius: 7px; padding: 6px 8px; font: inherit; background: var(--dsw-alias-bg-layer-1, #fff); color: inherit; }\n.ghc-textarea { min-height: 76px; resize: vertical; }\n.ghc-check { display: flex; align-items: center; gap: 6px; font-size: 12px; }\n.ghc-modal-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 12px; }\n.ghc-toast { position: sticky; bottom: 8px; margin: 8px 0 0; padding: 7px 9px; border-radius: 8px; font-size: 11.5px; border: 1px solid var(--dsw-alias-border-l1, #E7E9EE); background: var(--dsw-alias-bg-layer-1, #fff); color: inherit; box-shadow: 0 6px 18px rgba(0,0,0,.12); white-space: pre-wrap; }\n.ghc-toast.err { border-color: rgba(209,67,67,.35); color: var(--dsw-alias-state-error-primary, #D14343); }\n.ghc-run-ok { color: var(--dsw-alias-state-success-primary, #2E9E6B); }\n.ghc-run-bad { color: var(--dsw-alias-state-error-primary, #D14343); }\n.ghc-run-run { color: var(--dsw-alias-state-warn-primary, #B87514); }\n.ghc-muted { color: var(--dsw-alias-label-secondary, #5B6270); }\n"
@@ -271,6 +327,8 @@ window.__ModuleLoader__.load({
 
     const SETTINGS_CSS = "\n.ghc-settings { display: flex; flex-direction: column; gap: 10px; }\n.ghc-card { border: 1px solid rgba(127,127,127,.18); border-radius: 12px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1, #fff); }\n.ghc-card-title { font-size: 12px; font-weight: 700; margin-bottom: 6px; }\n.ghc-field { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid rgba(127,127,127,.1); }\n.ghc-field:first-of-type { border-top: 0; }\n.ghc-field-label { width: 96px; flex: none; font-size: 11.5px; color: var(--dsw-alias-label-secondary, #5B6270); }\n.ghc-field-body { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .ghc-field-body .ghc-input { flex: 1 1 160px; min-width: 0; }\n.ghc-hint { font-size: 10.5px; color: var(--dsw-alias-label-secondary, #5B6270); line-height: 1.7; margin-top: 6px; }\n.ghc-details { margin-top: 6px; }\n.ghc-details summary { cursor: pointer; font-size: 11px; color: var(--ghc-blue); }\n.ghc-details-body { font-size: 10.5px; color: var(--dsw-alias-label-secondary, #5B6270); line-height: 1.8; margin-top: 4px; }\n"
 
+    const NOTIF_CSS = "\n.ghc-head-row { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }\n.ghc-head-actions { margin-left: auto; display: flex; gap: 6px; }\n.ghc-notif { display: flex; align-items: flex-start; gap: 8px; border: 1px solid rgba(127,127,127,.16); border-radius: 9px; padding: 8px 9px; margin-bottom: 6px; background: var(--dsw-alias-bg-layer-1, #fff); }\n.ghc-notif.unread { border-color: rgba(79,124,247,.45); background: rgba(79,124,247,.08); }\n.ghc-notif-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ghc-blue); margin-top: 4px; flex: none; }\n.ghc-notif-dot.read { background: rgba(127,127,127,.4); }\n.ghc-notif-main { flex: 1; min-width: 0; }\n.ghc-notif-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }\n.ghc-notif-title:hover { color: var(--ghc-blue); }\n.ghc-notif-meta { font-size: 10.5px; color: var(--dsw-alias-label-secondary, #5B6270); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.ghc-bell-badge { position: absolute; top: -2px; right: -2px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 999px; background: var(--ghc-red); color: #fff; font-size: 9px; line-height: 13px; text-align: center; }\n.ghc-cap-unread { font-size: 9.5px; color: #fff; background: var(--ghc-red); border: 0; border-radius: 999px; padding: 1px 5px; cursor: default; }\n.ghc-cap-unread[title] { cursor: pointer; }\n"
+
     const ensureStyles = () => {
       let style = document.getElementById('ghc-style')
       if (!style) {
@@ -278,7 +336,7 @@ window.__ModuleLoader__.load({
         style.id = 'ghc-style'
         document.head.appendChild(style)
       }
-      style.textContent = CSS + CAP_CSS + THEME_CSS + BUTTON_CSS + VIVID_CSS + HEAD_CSS + SEARCHBAR_CSS + FILE_CSS + ACTIONSBAR_CSS + SPLIT_CSS + SETTINGS_CSS
+      style.textContent = CSS + CAP_CSS + THEME_CSS + BUTTON_CSS + VIVID_CSS + HEAD_CSS + SEARCHBAR_CSS + FILE_CSS + ACTIONSBAR_CSS + SPLIT_CSS + SETTINGS_CSS + NOTIF_CSS
     }
 
     const fmtNum = (n) => (typeof n === 'number' ? (n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n)) : '—')
@@ -359,6 +417,11 @@ window.__ModuleLoader__.load({
           return h('svg', common, h('path', { d: 'M6.5 2H2v12h12V9.5h-1.5V12.5h-9v-9H6.5V2Z' }), h('path', { d: 'M9 2h5v5h-1.5V4.56L7.53 9.53 6.47 8.47 11.44 3.5H9V2Z' }))
         case 'issue':
           return h('svg', common, h('circle', { cx: 8, cy: 8, r: 6, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5 }), h('circle', { cx: 8, cy: 8, r: 1.6 }))
+        case 'bell':
+          return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+            h('path', { d: 'M6 9.5a6 6 0 0 1 12 0c0 4 1.4 5.4 2 6H4c.6-.6 2-2 2-6Z' }),
+            h('path', { d: 'M9.8 19a2.2 2.2 0 0 0 4.4 0' }),
+          )
         case 'minus':
           return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', 'aria-hidden': 'true' },
             h('path', { d: 'M5 12h14' }),
@@ -643,8 +706,11 @@ window.__ModuleLoader__.load({
       const [enabled, setEnabled] = useState(capsuleEnabled())
       const [open, setOpen] = useState(false)
       const [summary, setSummary] = useState(null)
+      const [notifData, setNotifData] = useState(null)
       const [error, setError] = useState('')
       const [busy, setBusy] = useState(false)
+
+      useEffect(() => subscribeNotif((snap) => setNotifData(snap.data)), [])
       const [pos, setPos] = useState(() => {
         try {
           return JSON.parse(localStorage.getItem('ghc.capsule.pos') || 'null')
@@ -753,6 +819,7 @@ window.__ModuleLoader__.load({
             h(GuideIcon, { width: 14, height: 14 }),
             span(null, 'GitHub'),
             summary ? span({ className: 'ghc-muted' }, '★' + stars + ' · ' + summary.repos.length + ' 仓') : null,
+            notifData && notifData.unreadCount ? span({ className: 'ghc-cap-unread' }, notifData.unreadCount + ' 未读') : null,
             h('span', { className: 'ghc-cap-dot' }),
           ),
         )
@@ -763,6 +830,17 @@ window.__ModuleLoader__.load({
           h('div', { className: 'ghc-cap-head', onPointerDown: startDrag, style: { cursor: dragCursor } },
             account ? h('img', { src: account.avatarUrl, alt: account.login, style: { width: 22, height: 22, borderRadius: '50%' } }) : null,
             span({ className: 'ghc-cap-name' }, account ? '@' + account.login : 'GitHub'),
+            notifData && notifData.unreadCount
+              ? h('button', {
+                  className: 'ghc-cap-unread',
+                  title: '通知',
+                  onPointerDown: (e) => e.stopPropagation(),
+                  onClick: () => {
+                    try { window.dispatchEvent(new Event('ghc-open-notifications')) } catch (error) {}
+                    try { window.__GHC_OPEN_CONSOLE__ && window.__GHC_OPEN_CONSOLE__() } catch (error) {}
+                  },
+                }, notifData.unreadCount + ' 未读')
+              : null,
             h('button', { className: 'ghc-cap-x', title: '最小化', 'aria-label': '最小化', onPointerDown: (e) => e.stopPropagation(), onClick: guard(() => setOpen(false)) }, h(Icon, { name: 'minus', size: 14 })),
           ),
           h('div', { className: 'ghc-cap-stats' },
@@ -1240,11 +1318,47 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function NotificationsView({ data, loading, error, onBack, onOpen, onRead, onReadAll, onRefresh }) {
+      const items = (data && data.items) || []
+      const unread = (data && data.unreadCount) || 0
+      return div(null,
+        h('button', { className: 'ghc-back', onClick: onBack }, h(Icon, { name: 'back' }), ' 返回仓库列表'),
+        h('div', { className: 'ghc-head-row' },
+          h('div', { className: 'ghc-h2' }, '通知'),
+          span({ className: 'ghc-muted', style: { fontSize: 11 } }, unread ? unread + ' 条未读' : '没有未读'),
+          h('div', { className: 'ghc-head-actions' },
+            h('button', { className: 'ghc-btn blue small', onClick: onRefresh, disabled: loading }, loading ? '刷新中…' : '刷新'),
+            h('button', { className: 'ghc-btn small', onClick: onReadAll, disabled: !unread }, '全部已读'),
+          ),
+        ),
+        error ? div({ className: 'ghc-error' }, error) : null,
+        loading && !data ? h('div', { className: 'ghc-loading' }, '加载中…') : null,
+        items.length
+          ? items.map((item) =>
+              h('div', { className: 'ghc-notif' + (item.unread ? ' unread' : ''), key: item.id },
+                h('span', { className: 'ghc-notif-dot' + (item.unread ? '' : ' read') }),
+                h('div', { className: 'ghc-notif-main' },
+                  h('div', { className: 'ghc-notif-title', onClick: () => onOpen(item.url) }, item.title),
+                  h('div', { className: 'ghc-notif-meta' },
+                    span(null, item.repo),
+                    item.type ? span(null, ' · ' + item.type) : null,
+                    item.reason ? span(null, ' · ' + item.reason) : null,
+                    item.updatedAt ? span(null, ' · ' + relTime(item.updatedAt)) : null,
+                  ),
+                ),
+                item.unread ? h('button', { className: 'ghc-btn small', onClick: () => onRead(item.id) }, '已读') : null,
+              ),
+            )
+          : (loading ? null : h('div', { className: 'ghc-empty' }, '没有通知')),
+      )
+    }
+
     function Settings({ status, onSaveToken, onRefresh, onBack }) {
       const [token, setToken] = useState('')
       const [busy, setBusy] = useState(false)
       const [message, setMessage] = useState('')
       const [showCodeOption, setShowCodeOption] = useState(codeEnabled())
+      const [notifMins, setNotifMins] = useState(notifMinutes())
       const [cache, setCache] = useState(null)
       const [cacheError, setCacheError] = useState('')
       const [cacheBusy, setCacheBusy] = useState(false)
@@ -1387,6 +1501,30 @@ window.__ModuleLoader__.load({
         ),
 
         h('div', { className: 'ghc-card' },
+          h('div', { className: 'ghc-card-title' }, '通知'),
+          h('div', { className: 'ghc-field' },
+            span({ className: 'ghc-field-label' }, '检查间隔'),
+            div({ className: 'ghc-field-body' },
+              h('select', {
+                className: 'ghc-select',
+                value: String(notifMins),
+                onChange: (e) => {
+                  const value = Number(e.target.value)
+                  setNotifMins(value)
+                  try { localStorage.setItem('ghc.notify.mins', String(value)) } catch (error) {}
+                  ensureNotifLoop()
+                  loadNotifications(true)
+                },
+              },
+                [0, 5, 10, 30].map((mins) => h('option', { key: mins, value: String(mins) }, mins ? mins + ' 分钟' : '不检查')),
+              ),
+              h('button', { className: 'ghc-btn blue small', onClick: () => loadNotifications(true) }, '立即检查'),
+            ),
+          ),
+          h('div', { className: 'ghc-hint' }, '有未读时，顶栏铃铛和右下角悬浮胶囊会显示未读数。'),
+        ),
+
+        h('div', { className: 'ghc-card' },
           h('div', { className: 'ghc-card-title' }, '文件缓存'),
           h('div', { className: 'ghc-field' },
             span({ className: 'ghc-field-label' }, '状态'),
@@ -1442,7 +1580,16 @@ window.__ModuleLoader__.load({
       const [status, setStatus] = useState(null)
       const [capsuleOn, setCapsuleOn] = useState(capsuleEnabled())
       const [toast, setToast] = useState(null)
+      const [notifSnap, setNotifSnap] = useState({ data: null, loading: false, error: '' })
       const [, setLangTick] = useState(0)
+
+      useEffect(() => subscribeNotif((snap) => setNotifSnap({ data: snap.data, loading: snap.loading, error: snap.error })), [])
+
+      useEffect(() => {
+        const open = () => { setView('notifications'); loadNotifications(true) }
+        window.addEventListener('ghc-open-notifications', open)
+        return () => window.removeEventListener('ghc-open-notifications', open)
+      }, [])
 
       useEffect(() => {
         const sync = () => setLangTick((tick) => tick + 1)
@@ -1585,6 +1732,25 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const markNotificationRead = async (id) => {
+        try {
+          await request('/action', { method: 'POST', body: JSON.stringify({ kind: 'read-notification', id }) })
+          loadNotifications(true)
+        } catch (error) {
+          notify(error.message, true)
+        }
+      }
+
+      const markAllNotificationsRead = async () => {
+        try {
+          const data = await request('/action', { method: 'POST', body: JSON.stringify({ kind: 'read-all-notifications' }) })
+          notify(data.text || '完成')
+          loadNotifications(true)
+        } catch (error) {
+          notify(error.message, true)
+        }
+      }
+
       const saveToken = async (token) => {
         const data = await request('/token', { method: 'POST', body: JSON.stringify({ token }) })
         setStatus({ connected: true, source: 'credential-store', account: data.account })
@@ -1661,6 +1827,16 @@ window.__ModuleLoader__.load({
                 : '账号 / 组织 / 仓库状态',
             ),
           ),
+          h('button', {
+            className: 'ghc-iconbtn' + (notifSnap.data && notifSnap.data.unreadCount ? ' has-badge' : ''),
+            title: '通知',
+            onClick: () => { setView('notifications'); loadNotifications(true) },
+          },
+            h(Icon, { name: 'bell' }),
+            notifSnap.data && notifSnap.data.unreadCount
+              ? h('span', { className: 'ghc-bell-badge' }, notifSnap.data.unreadCount > 99 ? '99+' : String(notifSnap.data.unreadCount))
+              : null,
+          ),
           h('button', { className: 'ghc-iconbtn', title: '刷新', onClick: refresh, disabled: refreshBusy }, h(Icon, { name: 'refresh' })),
           h('button', { className: 'ghc-iconbtn', title: '设置', onClick: () => setView(view === 'settings' ? 'overview' : 'settings') }, h(Icon, { name: 'gear' })),
         ),
@@ -1701,7 +1877,18 @@ window.__ModuleLoader__.load({
             )
           : null,
         h('div', { className: 'ghc-scroll' },
-          view === 'settings'
+          view === 'notifications'
+            ? h(NotificationsView, {
+                data: notifSnap.data,
+                loading: notifSnap.loading,
+                error: notifSnap.error,
+                onBack: () => setView('overview'),
+                onOpen: (url) => openExternal(url),
+                onRead: markNotificationRead,
+                onReadAll: markAllNotificationsRead,
+                onRefresh: () => loadNotifications(true),
+              })
+            : view === 'settings'
             ? h(Settings, { status, onSaveToken: saveToken, onRefresh: () => { loadStatus(); loadSummary(true) }, onBack: () => setView('overview') })
             : view === 'search'
               ? h(SearchView, {
