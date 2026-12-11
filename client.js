@@ -726,7 +726,6 @@ window.__ModuleLoader__.load({
       })
       const [dragging, setDragging] = useState(false)
       const rootRef = useRef(null)
-      const anchorRef = useRef(null)
       const dragRef = useRef(null)
       const movedRef = useRef(false)
 
@@ -771,16 +770,14 @@ window.__ModuleLoader__.load({
           const root = rootRef.current
           if (!root) return
           const rect = root.getBoundingClientRect()
-          const anchor = anchorRef.current
-          const centerX = anchor ? anchor.cx : rect.left + rect.width / 2
-          const centerY = anchor ? anchor.cy : rect.top + rect.height / 2
           const margin = 8
-          const left = centerX < window.innerWidth / 2
-            ? margin
-            : window.innerWidth - rect.width - margin
-          const top = centerY < window.innerHeight / 2
-            ? margin
-            : window.innerHeight - rect.height - margin
+          let left = rect.left
+          let top = rect.top
+          if (rect.left < margin) left = margin
+          else if (rect.right > window.innerWidth - margin) left = window.innerWidth - rect.width - margin
+          if (rect.top < margin) top = margin
+          else if (rect.bottom > window.innerHeight - margin) top = window.innerHeight - rect.height - margin
+          if (left === rect.left && top === rect.top) return
           setPos({
             left: Math.max(6, Math.min(window.innerWidth - rect.width - 6, left)),
             top: Math.max(6, Math.min(window.innerHeight - rect.height - 6, top)),
@@ -856,12 +853,7 @@ window.__ModuleLoader__.load({
             className: 'ghc-cap-pill',
             title: 'GitHub 控制台（可拖动）',
             onPointerDown: startDrag,
-            onClick: guard(() => {
-              const root = rootRef.current
-              const rect = root && root.getBoundingClientRect()
-              anchorRef.current = rect ? { cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2 } : null
-              setOpen(true)
-            }),
+            onClick: guard(() => setOpen(true)),
             style: { cursor: dragCursor },
           },
             h(GuideIcon, { width: 14, height: 14 }),
