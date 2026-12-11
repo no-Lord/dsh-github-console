@@ -723,6 +723,8 @@ window.__ModuleLoader__.load({
       const [open, setOpen] = useState(false)
       const [summary, setSummary] = useState(null)
       const [refreshedAt, setRefreshedAt] = useState(0)
+      const [nextAt, setNextAt] = useState(0)
+      const [now, setNow] = useState(Date.now())
       const [notifData, setNotifData] = useState(null)
       const [error, setError] = useState('')
       const [busy, setBusy] = useState(false)
@@ -762,7 +764,11 @@ window.__ModuleLoader__.load({
         setError('')
         try {
           setSummary(await request('/summary?t=' + Date.now()))
-          setRefreshedAt(Date.now())
+          const stamp = Date.now()
+          setRefreshedAt(stamp)
+          const minutes = notifMinutes()
+          setNextAt(minutes ? stamp + minutes * 60 * 1000 : 0)
+          setNow(stamp)
         } catch (err) {
           setError(err.message)
         } finally {
@@ -774,6 +780,22 @@ window.__ModuleLoader__.load({
         if (!enabled || summary) return
         load()
       }, [enabled, summary])
+
+      useEffect(() => {
+        if (!enabled || !open) return
+        const id = window.setInterval(() => {
+          const stamp = Date.now()
+          setNow(stamp)
+          if (nextAt && stamp >= nextAt && !busy) load()
+        }, 1000)
+        return () => window.clearInterval(id)
+      }, [enabled, open, nextAt, busy])
+
+      useEffect(() => {
+        const onIntervalChange = () => { if (enabled && open) load() }
+        window.addEventListener('ghc-notify-change', onIntervalChange)
+        return () => window.removeEventListener('ghc-notify-change', onIntervalChange)
+      }, [enabled, open])
 
       useEffect(() => {
         if (!open) return
@@ -857,6 +879,8 @@ window.__ModuleLoader__.load({
       const stars = summary ? summary.repos.reduce((sum, repo) => sum + (repo.stars || 0), 0) : 0
       const issues = summary ? summary.repos.reduce((sum, repo) => sum + (repo.openIssues || 0), 0) : 0
       const dragCursor = dragging ? 'grabbing' : 'grab'
+      const remain = nextAt ? Math.max(0, Math.ceil((nextAt - now) / 1000)) : 0
+      const remainLabel = remain ? Math.floor(remain / 60) + ':' + String(remain % 60).padStart(2, '0') : ''
 
       if (!open) {
         return h('div', { className: 'ghc-cap', ref: rootRef, style },
@@ -914,7 +938,12 @@ window.__ModuleLoader__.load({
             : h('div', { className: 'ghc-muted', style: { fontSize: 11 } }, summary ? '没有仓库' : '加载中…'),
           error ? h('div', { className: 'ghc-cap-err' }, error) : null,
           h('div', { className: 'ghc-cap-actions' },
-            h('button', { className: 'ghc-btn', onClick: load, disabled: busy }, busy ? '刷新中…' : '刷新'),
+            h('button', {
+              className: 'ghc-btn',
+              onClick: load,
+              disabled: busy,
+              title: remainLabel ? '距离下次自动刷新 ' + remainLabel : '手动刷新',
+            }, busy ? '刷新中…' : (remainLabel ? '刷新 ' + remainLabel : '刷新')),
             h('button', { className: 'ghc-btn primary', onClick: () => { try { window.__GHC_OPEN_CONSOLE__ && window.__GHC_OPEN_CONSOLE__() } catch (err) {} } }, '打开控制台'),
             h('button', { className: 'ghc-btn', title: '隐藏胶囊', onClick: () => setCapsuleEnabled(false) }, '隐藏'),
           ),
@@ -1571,6 +1600,7 @@ window.__ModuleLoader__.load({
                   try { localStorage.setItem('ghc.notify.mins', String(value)) } catch (error) {}
                   ensureNotifLoop()
                   loadNotifications(true)
+                  window.dispatchEvent(new Event('ghc-notify-change'))
                 },
               },
                 [0, 5, 10, 30].map((mins) => h('option', { key: mins, value: String(mins) }, mins ? mins + ' 分钟' : '不检查')),
