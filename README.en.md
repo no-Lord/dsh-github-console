@@ -29,6 +29,22 @@ Suggested permissions: classic token with repo + workflow; fine-grained with Con
 
     dsh plugin --profile desktop remove dsh-github-console
 
+## Compatibility
+
+| Item | Version |
+|---|---|
+| DSH | verified on 0.2.2-rc.5; declares `engines.dsh: >=0.2.0 <0.3.0` |
+| Node | >= 22 |
+| Platform | web client (right sidebar tab + floating capsule) |
+
+## Permissions and security
+
+- The token is read from the DSH credential store (record `dsh-github/token`); the host proxies requests and never exposes it to the browser.
+- Reads repos, issues, PRs, commits, actions runs and notifications within the token's visibility.
+- Writes happen only after explicit clicks: create issue, comment, close issue, merge PR, re-run, star, create repository, mark notifications read.
+- File cache lives in `~/.dsh/github-console/cache`, keyed by commit SHA; it can be cleared or disabled in settings.
+- Code preview is plain text; repository content is never executed.
+
 ## Features
 
 - Overview: account, public/private repo counts, orgs, API quota, total stars and open issues

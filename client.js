@@ -334,6 +334,8 @@ window.__ModuleLoader__.load({
 
     const CAPMETA_CSS = ".ghc-cap-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; color: var(--dsw-alias-label-secondary, #5B6270); margin: 6px 2px 0; }\n"
 
+    const TOPICS_CSS = ".ghc-topics { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }\n.ghc-topic { font-size: 9.5px; padding: 0 6px; border-radius: 999px; background: rgba(79,124,247,.12); border: 1px solid rgba(79,124,247,.28); color: var(--ghc-blue); line-height: 15px; }\n"
+
     const ensureStyles = () => {
       let style = document.getElementById('ghc-style')
       if (!style) {
@@ -341,10 +343,17 @@ window.__ModuleLoader__.load({
         style.id = 'ghc-style'
         document.head.appendChild(style)
       }
-      style.textContent = CSS + CAP_CSS + THEME_CSS + BUTTON_CSS + VIVID_CSS + HEAD_CSS + SEARCHBAR_CSS + FILE_CSS + ACTIONSBAR_CSS + SPLIT_CSS + SETTINGS_CSS + NOTIF_CSS + CAPMETA_CSS
+      style.textContent = CSS + CAP_CSS + THEME_CSS + BUTTON_CSS + VIVID_CSS + HEAD_CSS + SEARCHBAR_CSS + FILE_CSS + ACTIONSBAR_CSS + SPLIT_CSS + SETTINGS_CSS + NOTIF_CSS + CAPMETA_CSS + TOPICS_CSS
     }
 
     const fmtNum = (n) => (typeof n === 'number' ? (n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n)) : '—')
+    const topicsRow = (repo, limit) =>
+      repo && repo.topics && repo.topics.length
+        ? h('div', { className: 'ghc-topics' },
+            repo.topics.slice(0, limit || 4).map((topic) => h('span', { key: topic, className: 'ghc-topic' }, topic)),
+          )
+        : null
+
     const fmtSize = (n) => {
       if (n === 0) return '0 B'
       if (!n) return ''
@@ -489,6 +498,7 @@ window.__ModuleLoader__.load({
             repo.archived ? span({ className: 'ghc-badge' }, '归档') : null,
           ),
           repo.description ? h('div', { className: 'ghc-repo-desc' }, repo.description) : null,
+          topicsRow(repo),
           h('div', { className: 'ghc-meta' },
             span(null, '★ ', h('b', null, fmtNum(repo.stars))),
             span(null, 'fork ', h('b', null, fmtNum(repo.forks))),
@@ -649,6 +659,7 @@ window.__ModuleLoader__.load({
                         repo.archived ? span({ className: 'ghc-badge' }, '归档') : null,
                       ),
                       repo.description ? h('div', { className: 'ghc-repo-desc' }, repo.description) : null,
+                  topicsRow(repo),
                       h('div', { className: 'ghc-meta' },
                         span(null, '★ ', h('b', null, fmtNum(repo.stars))),
                         span(null, 'fork ', h('b', null, fmtNum(repo.forks))),
@@ -947,6 +958,7 @@ window.__ModuleLoader__.load({
                     repo.archived ? span({ className: 'ghc-badge' }, '归档') : null,
                   ),
                   repo.description ? h('div', { className: 'ghc-repo-desc' }, repo.description) : null,
+                  topicsRow(repo),
                   h('div', { className: 'ghc-meta' },
                     span(null, '★ ', h('b', null, fmtNum(repo.stars))),
                     span(null, 'issue ', h('b', null, fmtNum(repo.openIssues))),
@@ -1177,6 +1189,7 @@ window.__ModuleLoader__.load({
           repo.language ? h('span', { className: 'ghc-pill' }, repo.language) : null,
           h('span', { className: 'ghc-pill' }, repo.private ? '私有' : '公开'),
         ),
+        topicsRow(repo, 8),
         h('div', { className: 'ghc-actions' },
           h('button', { className: 'ghc-btn blue', onClick: () => openExternal(repo.htmlUrl) }, h(Icon, { name: 'ext' }), ' 打开网页'),
           h('button', { className: 'ghc-btn green', onClick: onNewIssue }, h(Icon, { name: 'issue' }), ' 新建 Issue'),
